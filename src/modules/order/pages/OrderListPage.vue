@@ -10,7 +10,10 @@ import { useOrderForm } from '@/modules/order/composables/useOrderForm'
 import { useOrderRowActions } from '@/modules/order/composables/useOrderRowActions'
 import { useNewOrdersStore } from '@/modules/order/stores/newOrdersStore'
 import { createOrderColumns } from '@/modules/order/utils/orderColumns'
-import { formatOrderNumber } from '@/modules/order/utils/orderDisplay'
+import {
+  formatOrderNumber,
+  getLineNotificationActionLabel,
+} from '@/modules/order/utils/orderDisplay'
 import {
   getActivityKindText,
   getActivityStatusBadge,
@@ -50,6 +53,12 @@ const downloadIconPaths = [
 const mailIconPaths = [
   'M4 6h16v12H4z',
   'm4 7 8 6 8-6',
+]
+const lineIconPaths = [
+  'M12 4c-4.97 0-9 3.13-9 7 0 2.4 1.55 4.52 3.92 5.78L6.5 20l3.5-2.06c.65.1 1.32.16 2 .16 4.97 0 9-3.13 9-7.05S16.97 4 12 4Z',
+  'M8.5 11h.01',
+  'M12 11h.01',
+  'M15.5 11h.01',
 ]
 const cartIconPaths = [
   'M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.2a2 2 0 0 0 2-1.6L21 7H6',
@@ -192,9 +201,12 @@ const {
 const {
   downloadingOrderId,
   sendingConfirmationOrderId,
+  sendingLineOrderId,
   isSendingConfirmationEmail,
+  isSendingLineNotification,
   downloadOrderPdfFile,
   sendConfirmationEmail,
+  sendLineNotification,
 } = useOrderRowActions({ errorMessage, statusMessage, refreshAfterChange: refreshOrderPage })
 
 const deleteTargetOrder = ref(null)
@@ -680,6 +692,19 @@ onUnmounted(() => {
               >
                 <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
                   <path v-for="path in mailIconPaths" :key="path" :d="path" />
+                </svg>
+              </button>
+              <!-- 獨立於確認信：只推播 LINE 通知卡片（引導顧客至 Email 查收），不改動訂單狀態 -->
+              <button
+                type="button"
+                class="table-action-button icon-action-button table-action-button--line"
+                :aria-label="getLineNotificationActionLabel(selectedOrder, sendingLineOrderId)"
+                :title="getLineNotificationActionLabel(selectedOrder, sendingLineOrderId)"
+                :disabled="isSendingLineNotification || !selectedOrder.memberLineUserId"
+                @click="sendLineNotification(selectedOrder.id)"
+              >
+                <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
+                  <path v-for="path in lineIconPaths" :key="path" :d="path" />
                 </svg>
               </button>
             </div>

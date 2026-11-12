@@ -67,6 +67,12 @@ export const sendOrderConfirmationEmail = async (orderId) => {
   return response?.data || null
 }
 
+// 透過 LINE Messaging API 推播訂單確認通知卡片給購買者；不改動訂單狀態。
+export const sendOrderLineNotification = async (orderId) => {
+  const response = await httpClient.post(`/api/orders/${orderId}/send-line-notification`)
+  return response?.data || null
+}
+
 export const listOrdersByActivity = async (
   activityId,
   { page = 1, pageSize = 30, keyword = '', orderStatus = '' } = {},

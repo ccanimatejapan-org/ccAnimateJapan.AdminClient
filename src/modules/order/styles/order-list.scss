@@ -482,6 +482,19 @@
   box-shadow: 0 8px 18px rgb(196 132 69 / 16%);
 }
 
+.table-action-button--line {
+  border-color: #06c755;
+  background: #06c755;
+  color: #ffffff;
+}
+
+.table-action-button--line:hover:not(:disabled) {
+  border-color: #05a847;
+  background: #05a847;
+  color: #ffffff;
+  box-shadow: 0 8px 18px rgb(6 199 85 / 18%);
+}
+
 .icon-action-button {
   display: grid;
   width: 40px;
