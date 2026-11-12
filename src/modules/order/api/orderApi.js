@@ -50,15 +50,33 @@ export const deleteOrder = async (orderId) => {
   return response?.data || null
 }
 
-export const bulkUpdateActivityOrderStatus = async (activityId, orderStatus, sourceOrderStatus = null) => {
+// storePickupUrl（活動的 7-11 賣貨便賣場連結）只在批次改為「預購已完成」時由確認視窗帶入；
+// undefined 代表不更動，空字串代表清除。
+export const bulkUpdateActivityOrderStatus = async (
+  activityId,
+  orderStatus,
+  sourceOrderStatus = null,
+  storePickupUrl = undefined,
+) => {
   const payload = { orderStatus }
   if (sourceOrderStatus !== null && sourceOrderStatus !== undefined) {
     payload.sourceOrderStatus = sourceOrderStatus
+  }
+  if (storePickupUrl !== undefined) {
+    payload.storePickupUrl = storePickupUrl
   }
   const response = await httpClient.post(
     `/api/orders/activity/${activityId}/bulk-status`,
     payload,
   )
+  return response?.data || null
+}
+
+// 單獨設定 / 修改 / 清除活動的 7-11 賣貨便賣場連結（null 代表清除）。
+export const updateActivityStorePickupUrl = async (activityId, storePickupUrl) => {
+  const response = await httpClient.post(`/api/orders/activity/${activityId}/store-pickup-url`, {
+    storePickupUrl: storePickupUrl ?? null,
+  })
   return response?.data || null
 }
 

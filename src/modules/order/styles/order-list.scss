@@ -322,6 +322,84 @@
   gap: 8px;
 }
 
+// 活動的 7-11 賣貨便賣場連結（位於訂單標題與搜尋條件之間）；手機寬度改上下排列，見檔尾 media query。
+.store-pickup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border: 1px solid #ecd9c3;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff8ee, #fffdf9);
+  padding: 12px 16px;
+}
+
+.store-pickup-bar__content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.store-pickup-bar__label {
+  color: #8a5b24;
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.store-pickup-bar__link {
+  min-width: 0;
+  color: #25352f;
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: #d9b48c;
+  text-underline-offset: 3px;
+}
+
+a.store-pickup-bar__link:hover {
+  color: #a86b33;
+  text-decoration-color: currentColor;
+}
+
+.store-pickup-bar__link--invalid {
+  color: #8d8178;
+  text-decoration: line-through;
+}
+
+.store-pickup-bar__empty {
+  color: #7a6d63;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.store-pickup-bar__button {
+  flex-shrink: 0;
+  min-height: 38px;
+  border: 1px solid #e3c8a8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #8a5b24;
+  font-size: 0.84rem;
+  font-weight: 800;
+  padding: 0 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.store-pickup-bar__button:hover:not(:disabled) {
+  border-color: #c48445;
+  background: #fff4e6;
+}
+
+.store-pickup-bar__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .filter-panel {
   display: grid;
   gap: 12px;
@@ -769,6 +847,17 @@ tbody tr:last-child td {
   .filter-actions {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .store-pickup-bar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .store-pickup-bar__content {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .detail-total {

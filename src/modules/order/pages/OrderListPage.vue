@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import OrderDeleteConfirmDialog from '@/modules/order/components/OrderDeleteConfirmDialog.vue'
 import OrderBulkStatusConfirmDialog from '@/modules/order/components/OrderBulkStatusConfirmDialog.vue'
+import ActivityStorePickupUrlDialog from '@/modules/order/components/ActivityStorePickupUrlDialog.vue'
 import OrderFormDialog from '@/modules/order/components/OrderFormDialog.vue'
 import { useOrders, ORDER_ACTIVITY_TABS } from '@/modules/order/composables/useOrders'
 import { useOrderForm } from '@/modules/order/composables/useOrderForm'
@@ -13,13 +14,19 @@ import { createOrderColumns } from '@/modules/order/utils/orderColumns'
 import {
   formatOrderNumber,
   getLineNotificationActionLabel,
+  isValidStorePickupUrl,
 } from '@/modules/order/utils/orderDisplay'
 import {
   getActivityKindText,
   getActivityStatusBadge,
   isActivityReadOnly,
 } from '@/modules/order/utils/activityOrderStatus'
-import { deleteOrder, getOrderDetail, bulkUpdateActivityOrderStatus } from '@/modules/order/api/orderApi'
+import {
+  deleteOrder,
+  getOrderDetail,
+  bulkUpdateActivityOrderStatus,
+  updateActivityStorePickupUrl,
+} from '@/modules/order/api/orderApi'
 import PageHeading from '@/shared/components/PageHeading.vue'
 import PageShell from '@/shared/components/PageShell.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
@@ -215,6 +222,26 @@ const isDeletingOrder = ref(false)
 const bulkStatusTarget = ref(null)
 const isBulkUpdatingStatus = ref(false)
 
+const isStorePickupDialogOpen = ref(false)
+const isSavingStorePickupUrl = ref(false)
+const storePickupErrorMessage = ref('')
+
+// 活動的 7-11 賣貨便賣場連結：「預購已完成」「商品已入庫」分頁一定顯示（方便補填），
+// 其他分頁只在已設定時顯示。href 只綁定 http(s) 網址，避免異常資料變成可執行的連結。
+const selectedStorePickupUrl = computed(() => String(selectedActivity.value?.storePickupUrl || '').trim())
+const selectedStorePickupHref = computed(() =>
+  selectedStorePickupUrl.value && isValidStorePickupUrl(selectedStorePickupUrl.value)
+    ? selectedStorePickupUrl.value
+    : null,
+)
+const showsStorePickupBar = computed(() =>
+  Boolean(selectedActivity.value) && (
+    activityTab.value === ORDER_ACTIVITY_TABS.PREORDER_COMPLETED
+    || activityTab.value === ORDER_ACTIVITY_TABS.STOCKED
+    || Boolean(selectedActivity.value.storePickupUrl)
+  ),
+)
+
 const resetFilters = () => {
   searchKeyword.value = ''
   statusFilter.value = ''
@@ -290,8 +317,46 @@ const closeBulkStatusDialog = () => {
   bulkStatusTarget.value = null
 }
 
+const openStorePickupDialog = () => {
+  if (!selectedActivityId.value) return
+  storePickupErrorMessage.value = ''
+  isStorePickupDialogOpen.value = true
+}
+
+const closeStorePickupDialog = () => {
+  if (isSavingStorePickupUrl.value) return
+  isStorePickupDialogOpen.value = false
+  storePickupErrorMessage.value = ''
+}
+
+// 儲存成功後重整（活動列表帶回新的 storePickupUrl）再關閉視窗；失敗時錯誤顯示在視窗內，保留輸入內容。
+const saveStorePickupUrl = async (newUrl) => {
+  if (!selectedActivityId.value || isSavingStorePickupUrl.value) return
+
+  isSavingStorePickupUrl.value = true
+  storePickupErrorMessage.value = ''
+  errorMessage.value = ''
+  statusMessage.value = ''
+
+  try {
+    try {
+      await updateActivityStorePickupUrl(selectedActivityId.value, newUrl)
+    } catch (err) {
+      storePickupErrorMessage.value = err?.message || '賣貨便賣場連結更新失敗'
+      return
+    }
+
+    await refreshOrderPage()
+    isStorePickupDialogOpen.value = false
+    statusMessage.value = newUrl ? '已更新活動 7-11 賣貨便賣場連結' : '已清除活動 7-11 賣貨便賣場連結'
+  } finally {
+    isSavingStorePickupUrl.value = false
+  }
+}
+
 // 批次更新成功後立刻重整（活動多半會因此移到別的分頁）；重整期間 isBulkUpdatingStatus 維持 true，避免重複觸發。
-const confirmBulkStatusUpdate = async () => {
+// 改為「預購已完成」時，確認視窗會帶回 payload.storePickupUrl（活動的 7-11 賣貨便賣場連結）一併送出。
+const confirmBulkStatusUpdate = async (payload) => {
   if (!bulkStatusTarget.value || !selectedActivityId.value || isBulkUpdatingStatus.value) return
 
   isBulkUpdatingStatus.value = true
@@ -306,6 +371,9 @@ const confirmBulkStatusUpdate = async () => {
         selectedActivityId.value,
         bulkStatusTarget.value.orderStatus,
         bulkStatusTarget.value.sourceOrderStatus,
+        bulkStatusTarget.value.orderStatus === BULK_STATUS_PREORDER_COMPLETED
+          ? payload?.storePickupUrl
+          : undefined,
       )
     } catch (err) {
       errorMessage.value = err?.message || '批次更新訂單狀態失敗'
@@ -522,6 +590,33 @@ onUnmounted(() => {
             <span class="total-pill">{{ totalCount }} 筆</span>
           </div>
         </div>
+
+        <section v-if="showsStorePickupBar" class="store-pickup-bar" aria-label="7-11 賣貨便賣場連結">
+          <div class="store-pickup-bar__content">
+            <span class="store-pickup-bar__label">7-11 賣貨便賣場連結</span>
+            <template v-if="selectedStorePickupUrl">
+              <a
+                v-if="selectedStorePickupHref"
+                :href="selectedStorePickupHref"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="store-pickup-bar__link"
+              >{{ selectedStorePickupUrl }}</a>
+              <span v-else class="store-pickup-bar__link store-pickup-bar__link--invalid">
+                {{ selectedStorePickupUrl }}
+              </span>
+            </template>
+            <span v-else class="store-pickup-bar__empty">尚未設定（選配「7-11 賣貨便」的訂單發送到貨 LINE 通知前請先設定）</span>
+          </div>
+          <button
+            class="store-pickup-bar__button"
+            type="button"
+            :disabled="isSavingStorePickupUrl"
+            @click="openStorePickupDialog"
+          >
+            {{ selectedStorePickupUrl ? '編輯賣貨便連結' : '設定賣貨便連結' }}
+          </button>
+        </section>
 
         <section class="filter-panel" aria-label="訂單搜尋條件">
           <div class="filter-bar">
@@ -816,9 +911,20 @@ onUnmounted(() => {
       :activity-name="selectedActivity?.activityName || ''"
       :order-status="bulkStatusTarget.orderStatus"
       :source-order-status="bulkStatusTarget.sourceOrderStatus"
+      :initial-store-pickup-url="selectedActivity?.storePickupUrl || ''"
       :is-submitting="isBulkUpdatingStatus"
       @close="closeBulkStatusDialog"
       @confirm="confirmBulkStatusUpdate"
+    />
+
+    <ActivityStorePickupUrlDialog
+      v-if="isStorePickupDialogOpen"
+      :activity-name="selectedActivity?.activityName || ''"
+      :initial-store-pickup-url="selectedActivity?.storePickupUrl || ''"
+      :is-submitting="isSavingStorePickupUrl"
+      :error-message="storePickupErrorMessage"
+      @close="closeStorePickupDialog"
+      @save="saveStorePickupUrl"
     />
   </PageShell>
 </template>
