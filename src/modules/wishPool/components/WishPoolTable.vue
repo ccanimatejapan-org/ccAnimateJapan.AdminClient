@@ -1,13 +1,18 @@
 <script setup>
 import { computed } from 'vue'
+import WishPoolDetailDrawer from '@/modules/wishPool/components/WishPoolDetailDrawer.vue'
+import ActionIcon from '@/shared/components/ActionIcon.vue'
+import IconActionButton from '@/shared/components/IconActionButton.vue'
 import {
   getWishPoolDecisionBadgeClass,
   getWishPoolDecisionLabel,
-  isSafeHttpUrl,
   WISH_POOL_DECISIONS,
 } from '@/modules/wishPool/utils/wishPoolDecisions'
 import { createWishPoolTableColumns } from '@/modules/wishPool/utils/wishPoolTableColumns'
+import { useDetailDrawer } from '@/shared/composables/useDetailDrawer'
+import { useDialogScrollLock } from '@/shared/composables/useDialogScrollLock'
 import { useTableSort } from '@/shared/composables/useTableSort'
+import { getColumnCellText, getVisibleColumns } from '@/shared/utils/tableColumns'
 
 const props = defineProps({
   items: {
@@ -26,9 +31,17 @@ const props = defineProps({
     type: Function,
     required: true,
   },
+  // 頁面套用「欄位」自選後的欄位定義（useColumnPreferences）；沒給就用預設欄位
+  columns: {
+    type: Array,
+    default: null,
+  },
 })
 
-const columns = createWishPoolTableColumns()
+const emit = defineEmits(['update-decision'])
+
+const defaultColumns = createWishPoolTableColumns()
+const visibleColumns = computed(() => getVisibleColumns(props.columns || defaultColumns))
 const {
   sortedItems,
   isSortActive,
@@ -36,14 +49,33 @@ const {
   getSortAriaSort,
   getSortButtonLabel,
   getSortIndicator,
-} = useTableSort(computed(() => props.items), columns, { key: 'createdAt', direction: 'desc' })
-
-defineEmits(['update-decision'])
+} = useTableSort(computed(() => props.items), defaultColumns, { key: 'createdAt', direction: 'desc' })
 
 const decisions = [
-  { value: WISH_POOL_DECISIONS.OPENED, label: '已開團' },
-  { value: WISH_POOL_DECISIONS.NOT_OPENED, label: '不開團' },
+  { value: WISH_POOL_DECISIONS.OPENED, label: '已開團', icon: 'check' },
+  { value: WISH_POOL_DECISIONS.NOT_OPENED, label: '不開團', icon: 'ban' },
 ]
+
+// 排序在這個元件內，所以詳細資料抽屜也放這裡（上一筆 / 下一筆照目前排序）
+const {
+  selectedItem: detailItem,
+  isDetailOpen,
+  hasPrevious,
+  hasNext,
+  positionLabel,
+  openDetail,
+  closeDetail,
+  showPrevious,
+  showNext,
+} = useDetailDrawer(sortedItems)
+useDialogScrollLock(isDetailOpen)
+
+// 先關抽屜再交給頁面開確認視窗，避免兩層疊在一起
+const updateDecisionFromDetail = (decision) => {
+  const item = detailItem.value
+  closeDetail()
+  if (item) emit('update-decision', item, decision)
+}
 </script>
 
 <template>
@@ -52,8 +84,9 @@ const decisions = [
       <thead>
         <tr>
           <th
-            v-for="column in columns"
+            v-for="column in visibleColumns"
             :key="column.key"
+            :class="`col-${column.key}`"
             :aria-sort="getSortAriaSort(column)"
           >
             <button
@@ -73,62 +106,94 @@ const decisions = [
       </thead>
       <tbody>
         <tr v-if="isLoading && !items.length">
-          <td colspan="9" class="wp-table-empty">正在讀取許願資料...</td>
+          <td :colspan="visibleColumns.length" class="wp-table-empty">正在讀取許願資料...</td>
         </tr>
         <tr v-else-if="!items.length">
-          <td colspan="9" class="wp-table-empty">目前沒有許願。</td>
+          <td :colspan="visibleColumns.length" class="wp-table-empty">目前沒有許願。</td>
         </tr>
         <template v-else>
           <tr v-for="item in sortedItems" :key="item.id">
-            <td>{{ item.id }}</td>
-            <td>{{ item.animateTypeName || '-' }}</td>
-            <td class="wp-cell-name">{{ item.activityName || '-' }}</td>
-            <td>
-              <div v-if="item.productImageUrl" class="wp-thumb">
-                <img :src="item.productImageUrl" :alt="item.activityName || '商品圖片'" />
-              </div>
-              <span v-else class="wp-no-image">未上傳</span>
-            </td>
-            <td>
-              <a
-                v-if="isSafeHttpUrl(item.productUrl)"
-                class="wp-link"
-                :href="item.productUrl"
-                target="_blank"
-                rel="noopener noreferrer"
+            <td v-for="column in visibleColumns" :key="column.key" :class="`col-${column.key}`">
+              <button
+                v-if="column.key === 'animateTypeName'"
+                class="wp-product-button"
+                type="button"
+                :title="`查看許願 #${item.id} 的詳細資料`"
+                @click="openDetail(item)"
               >
-                開啟連結
-              </a>
-              <span v-else>-</span>
-            </td>
-            <td>{{ formatDateTime(item.createdAt) }}</td>
-            <td class="wp-cell-reaction">{{ item.reactionCount ?? 0 }}</td>
-            <td>
-              <span class="wp-decision-badge" :class="getWishPoolDecisionBadgeClass(item.groupBuyDecision)">
+                <span class="wp-thumb" aria-hidden="true">
+                  <img v-if="item.productImageUrl" :src="item.productImageUrl" alt="" loading="lazy" />
+                </span>
+                <span class="wp-product-text">
+                  <strong>{{ item.animateTypeName || '-' }}</strong>
+                  <span v-if="item.activityName">{{ item.activityName }}</span>
+                </span>
+              </button>
+              <span v-else-if="column.key === 'reactionCount'" class="wp-cell-reaction">
+                {{ item.reactionCount ?? 0 }}
+              </span>
+              <span
+                v-else-if="column.key === 'groupBuyDecision'"
+                class="wp-decision-badge"
+                :class="getWishPoolDecisionBadgeClass(item.groupBuyDecision)"
+              >
                 {{ getWishPoolDecisionLabel(item.groupBuyDecision) }}
               </span>
-            </td>
-            <td>
-              <div class="wp-actions">
-                <button
-                  v-for="decision in decisions"
-                  :key="decision.value"
-                  class="wp-action-button"
-                  :class="'wp-action-button--' + decision.value"
-                  type="button"
-                  :disabled="updatingId === item.id || item.groupBuyDecision === decision.value"
-                  :aria-label="'將許願 ' + item.id + ' 設為' + decision.label"
-                  @click="$emit('update-decision', item, decision.value)"
-                >
-                  {{ decision.label }}
-                </button>
+              <template v-else-if="column.key === 'createdAt'">{{ formatDateTime(item.createdAt) }}</template>
+              <!-- 已經是該決定 → 不顯示那顆；更新中只停用 -->
+              <div v-else-if="column.key === 'actions'" class="wp-actions">
+                <template v-for="decision in decisions" :key="decision.value">
+                  <IconActionButton
+                    v-if="item.groupBuyDecision !== decision.value"
+                    :icon="decision.icon"
+                    :label="`將許願 #${item.id} 設為${decision.label}`"
+                    :primary="decision.value === WISH_POOL_DECISIONS.OPENED"
+                    accent="#2f6f8f"
+                    :disabled="updatingId === item.id"
+                    @click="$emit('update-decision', item, decision.value)"
+                  />
+                </template>
               </div>
+              <span v-else class="table-text-cell" :title="getColumnCellText(column, item)">
+                {{ getColumnCellText(column, item) }}
+              </span>
             </td>
           </tr>
         </template>
       </tbody>
     </table>
   </div>
+
+  <WishPoolDetailDrawer
+    v-if="detailItem"
+    :item="detailItem"
+    :format-date-time="formatDateTime"
+    :has-previous="hasPrevious"
+    :has-next="hasNext"
+    :position-label="positionLabel"
+    @close="closeDetail"
+    @previous="showPrevious"
+    @next="showNext"
+  >
+    <!-- 已經是該決定 → 不顯示那顆；更新中只停用，避免按下後整排按鈕閃一下消失 -->
+    <template #actions>
+      <template v-for="decision in decisions" :key="decision.value">
+        <button
+          v-if="detailItem.groupBuyDecision !== decision.value"
+          class="drawer-action"
+          :class="{ 'drawer-action--primary': decision.value === WISH_POOL_DECISIONS.OPENED }"
+          type="button"
+          :disabled="updatingId === detailItem.id"
+          :aria-busy="updatingId === detailItem.id"
+          :title="`設為${decision.label}`"
+          :aria-label="`設為${decision.label}`"
+          @click="updateDecisionFromDetail(decision.value)"
+        >
+          <ActionIcon :name="decision.icon" />
+        </button>
+      </template>
+    </template>
+  </WishPoolDetailDrawer>
 </template>
 
 <style scoped>
@@ -146,7 +211,7 @@ const decisions = [
 
 .wp-table {
   width: 100%;
-  min-width: 1120px;
+  min-width: 680px;
   border-collapse: separate;
   border-spacing: 0;
   background: #fbfdfe;
@@ -243,10 +308,61 @@ const decisions = [
 }
 
 /* ── Cells ── */
-.wp-cell-name {
+/* 許願商品欄吃掉剩餘寬度；整格是開詳細資料的按鈕 */
+.wp-table .col-animateTypeName {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+
+.wp-table th.col-animateTypeName .table-sort-button {
+  justify-content: flex-start;
+}
+
+.wp-product-button {
+  display: flex;
+  min-width: 220px;
+  max-width: 520px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 2px;
+  text-align: left;
+}
+
+.wp-product-button:hover strong,
+.wp-product-button:focus-visible strong {
+  color: #2f6f8f;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.wp-product-button:focus-visible {
+  outline: 2px solid #2f6f8f;
+  outline-offset: 2px;
+}
+
+.wp-product-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.wp-product-text strong {
   color: #13201c;
   font-weight: 850;
-  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.wp-product-text span {
+  color: #4b6d80;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
 }
 
 .wp-cell-reaction {
@@ -254,17 +370,15 @@ const decisions = [
   font-weight: 900;
 }
 
-/* ── Thumbnail: same dimensions as ProductTable ── */
 .wp-thumb {
   display: block;
-  width: 104px;
-  height: 70px;
-  margin: 0 auto;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
   overflow: hidden;
   border: 1px solid #c4d5de;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #e4f0f6;
-  box-shadow: 0 10px 24px rgb(47 111 143 / 10%);
 }
 
 .wp-thumb img {
@@ -273,24 +387,6 @@ const decisions = [
   height: 100%;
   object-fit: cover;
 }
-
-.wp-no-image {
-  color: #5a8a9e;
-  font-size: 0.86rem;
-  font-weight: 750;
-}
-
-/* ── Link ── */
-.wp-link {
-  color: #2f6f8f;
-  font-weight: 850;
-  text-decoration: underline;
-}
-
-.wp-link:hover {
-  color: #1b4d66;
-}
-
 /* ── Decision badge: type-badge pattern ── */
 .wp-decision-badge {
   display: inline-flex;
@@ -323,65 +419,12 @@ const decisions = [
   color: #4b5e6b;
 }
 
-/* ── Action buttons: same structure as ProductTable stock actions ── */
+/* ── Action buttons: IconActionButton（與商品表格的列按鈕同一套） ── */
 .wp-actions {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-}
-
-.wp-action-button {
-  min-height: 34px;
-  border: 1px solid #c4d5de;
-  border-radius: 999px;
-  background: #f6fafe;
-  color: #2f6f8f;
-  font-size: 0.86rem;
-  font-weight: 850;
-  padding: 0 12px;
-  white-space: nowrap;
-}
-
-.wp-action-button--Opened {
-  border-color: #2f8f6f;
-  background: #2f8f6f;
-  color: #ffffff;
-}
-
-.wp-action-button--Opened:hover:not(:disabled) {
-  border-color: #257a5d;
-  background: #257a5d;
-  box-shadow: 0 8px 18px rgb(47 143 111 / 16%);
-}
-
-.wp-action-button--NotOpened {
-  border-color: #c4d5de;
-  background: #eef6fa;
-  color: #4b6d80;
-}
-
-.wp-action-button--NotOpened:hover:not(:disabled) {
-  border-color: #5a8a9e;
-  background: #e4f0f6;
-  color: #2a5d78;
-}
-
-.wp-action-button--Pending {
-  border-color: #2f6f8f;
-  background: #2f6f8f;
-  color: #ffffff;
-}
-
-.wp-action-button--Pending:hover:not(:disabled) {
-  border-color: #1b4d66;
-  background: #1b4d66;
-  box-shadow: 0 8px 18px rgb(47 111 143 / 16%);
-}
-
-.wp-action-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
 }
 
 @media (max-width: 560px) {

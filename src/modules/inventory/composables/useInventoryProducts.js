@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, unref } from 'vue'
 import {
   listProductTypes,
 } from '@/modules/activityProduct/api/activityProductApi'
@@ -6,6 +6,7 @@ import { listInventoryProducts } from '@/modules/inventory/api/inventoryApi'
 import { mapProductTypeFromApi } from '@/modules/activityProduct/utils/productMapper'
 import { mapInventoryProductFromApi } from '@/modules/inventory/utils/inventoryProductMapper'
 import {
+  filterInventoryProductsByActivity,
   filterInventoryProductsByInventoryVisibility,
 } from '@/modules/inventory/utils/inventoryProductGroups'
 import {
@@ -15,7 +16,8 @@ import {
 
 // Inventory loader backed by the aggregate inventory endpoint. Product types are
 // still loaded separately for the filter labels and derived counts.
-export const useInventoryProducts = ({ searchFilters, errorMessage }) => {
+// activityFilterId：選填的 ref，有值時只留該活動的商品（網址 ?activityId=）。
+export const useInventoryProducts = ({ searchFilters, errorMessage, activityFilterId = null }) => {
   const products = ref([])
   const productTypes = ref([])
   const isLoadingProducts = ref(false)
@@ -53,9 +55,12 @@ export const useInventoryProducts = ({ searchFilters, errorMessage }) => {
   }
 
   const filteredProducts = computed(() =>
-    products.value.filter((product) => matchesProductFilters(product, searchFilters)),
+    filterInventoryProductsByActivity(products.value, unref(activityFilterId))
+      .filter((product) => matchesProductFilters(product, searchFilters)),
   )
-  const hasFiltersApplied = computed(() => hasActiveProductFilters(searchFilters))
+  const hasFiltersApplied = computed(() =>
+    hasActiveProductFilters(searchFilters) || Boolean(unref(activityFilterId)),
+  )
   const filteredProductsCount = computed(() => filteredProducts.value.length)
 
   return {

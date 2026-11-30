@@ -119,7 +119,7 @@ const onPriceInput = (event) => {
         <div>
           <h2>{{ editingProductId ? '編輯商品' : '新增商品' }}</h2>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <div class="product-form-grid">
@@ -160,11 +160,13 @@ const onPriceInput = (event) => {
         <FormField v-if="isSpotActivity" label="商品數量" soft>
           <input
             v-model.number="form.amount"
-            min="0"
+            min="1"
             :max="MAX_STOCK_QUANTITY"
             step="1"
             type="number"
             :readonly="Boolean(editingProductId)"
+            :required="!editingProductId"
+            :placeholder="editingProductId ? undefined : '請輸入數量（至少 1）'"
           />
           <small v-if="editingProductId" class="stock-help">庫存數量請於庫存管理進行異動。</small>
         </FormField>

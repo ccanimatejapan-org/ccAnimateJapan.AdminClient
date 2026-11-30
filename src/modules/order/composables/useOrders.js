@@ -7,7 +7,7 @@ import {
   listOrderActivityProducts,
 } from '@/modules/order/api/orderApi'
 import { isActivityReadOnly } from '@/modules/order/utils/activityOrderStatus'
-import { resolveSelectedActivityId } from '@/modules/order/utils/orderActivitySelection'
+import { findOrderActivityTab, resolveSelectedActivityId } from '@/modules/order/utils/orderActivitySelection'
 import { matchesOrderKeyword } from '@/modules/order/utils/orderSearch'
 
 const normalizeText = (value) => String(value || '').trim().toLowerCase()
@@ -40,20 +40,17 @@ export const useOrders = ({ errorMessage, selectedOrder }) => {
 
   const selectedActivityReadOnly = computed(() => isActivityReadOnly(selectedActivity.value))
 
+  // 只套搜尋關鍵字、還沒套狀態篩選的訂單：狀態快速篩選的各狀態筆數以它為準
+  const keywordFilteredOrders = computed(() =>
+    orders.value.filter((order) => matchesOrderKeyword(order, searchKeyword.value)),
+  )
+
   const filteredOrders = computed(() => {
     const selectedOrderStatus = statusFilter.value ? Number(statusFilter.value) : null
 
-    return orders.value.filter((order) => {
-      if (!matchesOrderKeyword(order, searchKeyword.value)) {
-        return false
-      }
-
-      if (selectedOrderStatus && Number(order.orderStatus) !== selectedOrderStatus) {
-        return false
-      }
-
-      return true
-    })
+    return keywordFilteredOrders.value.filter((order) =>
+      !selectedOrderStatus || Number(order.orderStatus) === selectedOrderStatus,
+    )
   })
 
   const totalCount = computed(() => filteredOrders.value.length)
@@ -68,6 +65,46 @@ export const useOrders = ({ errorMessage, selectedOrder }) => {
   let productsRequestToken = 0
   let ordersRequestToken = 0
   let orderDetailRequestToken = 0
+  let tabSummariesRequestToken = 0
+
+  // 各流程分頁的活動列表（背景取、不顯示 loading 遮罩）：用來在分頁籤上顯示活動數，
+  // 以及網址帶 activityId 進來時找出該活動在哪個分頁。某個分頁取失敗就不顯示它的數字。
+  const activitiesByTab = ref({})
+
+  const loadTabSummaries = async () => {
+    const token = ++tabSummariesRequestToken
+    const tabs = Object.values(ORDER_ACTIVITY_TABS)
+    const results = await Promise.allSettled(
+      tabs.map((tab) => listOrderActivities({ tab, silent: true })),
+    )
+    if (token !== tabSummariesRequestToken) return
+
+    const next = {}
+    tabs.forEach((tab, index) => {
+      if (results[index].status === 'fulfilled') next[tab] = results[index].value
+    })
+    activitiesByTab.value = next
+  }
+
+  // 目前分頁用畫面上的活動列表（最新），其他分頁用背景取到的；還不知道的是 null
+  const tabActivityCounts = computed(() =>
+    Object.fromEntries(
+      Object.values(ORDER_ACTIVITY_TABS).map((tab) => {
+        if (tab === activityTab.value) {
+          return [tab, isLoadingActivities.value ? null : activities.value.length]
+        }
+        const list = activitiesByTab.value[tab]
+        return [tab, list ? list.length : null]
+      }),
+    ),
+  )
+
+  const findActivityTab = (activityId) =>
+    findOrderActivityTab(
+      { ...activitiesByTab.value, [activityTab.value]: activities.value },
+      activityId,
+      activityTab.value,
+    )
 
   // preserveSelection：重整時保持目前選取的活動（它還在列表中的話）；一般載入則選第一個。
   const loadActivities = async ({ preserveSelection = false } = {}) => {
@@ -174,6 +211,7 @@ export const useOrders = ({ errorMessage, selectedOrder }) => {
       loadActivities({ preserveSelection: true }),
       loadOrders(),
       reloadSelectedOrderDetail(),
+      loadTabSummaries(),
     ])
   }
 
@@ -209,11 +247,15 @@ export const useOrders = ({ errorMessage, selectedOrder }) => {
     statusFilter,
     selectedActivity,
     selectedActivityReadOnly,
+    keywordFilteredOrders,
     filteredOrders,
     totalCount,
     hasFiltersApplied,
     activityTab,
+    tabActivityCounts,
     loadActivities,
+    loadTabSummaries,
+    findActivityTab,
     loadDeliveryTypes,
     loadProducts,
     loadOrders,

@@ -36,7 +36,7 @@ defineEmits(['close', 'restore'])
         <div>
           <h2 id="trash-dialog-title">垃圾桶</h2>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <MessageBlock v-if="errorMessage">{{ errorMessage }}</MessageBlock>

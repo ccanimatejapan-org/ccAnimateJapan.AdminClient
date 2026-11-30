@@ -3,7 +3,12 @@ import { computed } from 'vue'
 import { useTableSort } from '@/shared/composables/useTableSort'
 import AppButton from '@/shared/components/AppButton.vue'
 import IconButton from '@/shared/components/IconButton.vue'
+import IconActionButton from '@/shared/components/IconActionButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
+import {
+  describeStockTransaction,
+  getStockTransactionDeleteNote,
+} from '@/modules/inventory/utils/stockTransactionRules'
 
 const props = defineProps({
   product: {
@@ -30,9 +35,22 @@ const props = defineProps({
     type: Function,
     required: true,
   },
+  // 刪除：點列上的「刪除」→ 上方出現確認列（不另開視窗）
+  pendingDelete: {
+    type: Object,
+    default: null,
+  },
+  isDeleting: {
+    type: Boolean,
+    default: false,
+  },
+  deleteErrorMessage: {
+    type: String,
+    default: '',
+  },
 })
 
-defineEmits(['close'])
+defineEmits(['close', 'request-delete', 'cancel-delete', 'confirm-delete'])
 
 const columns = [
   { key: 'createdAt', label: '時間', sortable: true, getValue: (row) => new Date(row.createdAt || 0) },
@@ -61,14 +79,36 @@ const {
           <h2>庫存異動明細</h2>
           <p>{{ product.name || `#${product.id}` }}</p>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">x</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <MessageBlock v-if="errorMessage" tone="error">{{ errorMessage }}</MessageBlock>
-      <MessageBlock v-else-if="isLoading" tone="empty">載入異動資料中...</MessageBlock>
+      <MessageBlock v-else-if="isLoading && !transactions.length" tone="empty">載入異動資料中...</MessageBlock>
       <MessageBlock v-else-if="!transactions.length" tone="empty">目前沒有進出貨資料。</MessageBlock>
 
-      <div v-else class="history-table-wrap">
+      <div v-if="pendingDelete" class="delete-confirm" role="alert">
+        <div class="delete-confirm__text">
+          <strong>
+            刪除 {{ formatDateTime(pendingDelete.createdAt) }} 的{{ describeStockTransaction(pendingDelete) }}？
+          </strong>
+          <span>{{ getStockTransactionDeleteNote(pendingDelete) }}</span>
+          <span v-if="deleteErrorMessage" class="delete-confirm__error">{{ deleteErrorMessage }}</span>
+        </div>
+        <div class="delete-confirm__actions">
+          <AppButton pill :disabled="isDeleting" @click="$emit('cancel-delete')">取消</AppButton>
+          <AppButton
+            pill
+            variant="primary"
+            class="delete-confirm__submit"
+            :disabled="isDeleting"
+            @click="$emit('confirm-delete')"
+          >
+            {{ isDeleting ? '刪除中…' : '確定刪除' }}
+          </AppButton>
+        </div>
+      </div>
+
+      <div v-if="!errorMessage && transactions.length" class="history-table-wrap">
         <table class="history-table">
           <thead>
 <tr>
@@ -89,10 +129,15 @@ const {
                   <span class="table-sort-icon" aria-hidden="true">{{ getSortIndicator(column) }}</span>
                 </button>
               </th>
+              <th><span class="visually-hidden">操作</span></th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="transaction in sortedItems" :key="transaction.id">
+            <tr
+              v-for="transaction in sortedItems"
+              :key="transaction.id"
+              :class="{ 'is-pending-delete': pendingDelete?.id === transaction.id }"
+            >
               <td>{{ formatDateTime(transaction.createdAt) }}</td>
               <td>
                 <span class="type-badge" :class="{ 'is-out': !transaction.inOrOut }">
@@ -103,6 +148,15 @@ const {
               <td>{{ transaction.unitCost == null ? '-' : formatCurrency(transaction.unitCost) }}</td>
               <td>{{ transaction.unitPrice == null ? '-' : formatCurrency(transaction.unitPrice) }}</td>
               <td>#{{ transaction.createAdminId }}</td>
+              <td>
+                <IconActionButton
+                  icon="trash"
+                  accent="#b84d55"
+                  :label="`刪除 ${formatDateTime(transaction.createdAt)} 的${describeStockTransaction(transaction)}`"
+                  :disabled="isDeleting"
+                  @click="$emit('request-delete', transaction)"
+                />
+              </td>
             </tr>
           </tbody>
         </table>
@@ -214,6 +268,62 @@ const {
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
+}
+
+.delete-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  border: 1px solid #efc4c8;
+  border-radius: 12px;
+  background: #fdf3f4;
+  padding: 12px 16px;
+}
+
+.delete-confirm__text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  color: #6b2a30;
+  font-size: 0.9rem;
+}
+
+.delete-confirm__text strong {
+  font-weight: 700;
+}
+
+.delete-confirm__error {
+  color: #b23b2a;
+  font-weight: 700;
+}
+
+.delete-confirm__actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* 刪除用紅色（庫存頁 inventory.scss 把主要按鈕改成綠色，這裡選擇器要比它具體） */
+.delete-confirm .delete-confirm__submit {
+  background: #b84d55;
+}
+
+.delete-confirm .delete-confirm__submit:hover:not(:disabled) {
+  background: #9d3e46;
+}
+
+.history-table tr.is-pending-delete td {
+  background: #fdf3f4;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .table-sort-button {

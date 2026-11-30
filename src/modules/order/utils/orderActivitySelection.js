@@ -13,3 +13,16 @@ export const resolveSelectedActivityId = (activities, currentId, { preserveSelec
 
   return list[0]?.activityId || ''
 }
+
+// 從網址帶 activityId 進來（例如活動商品頁的「訂單」頁籤）時，找出這個活動目前在哪個流程分頁。
+// activitiesByTab：{ [tab]: activities[] }（各分頁的活動列表）；目前分頁有就留在目前分頁，找不到回 null。
+export const findOrderActivityTab = (activitiesByTab, activityId, currentTab) => {
+  const id = Number(activityId)
+  if (!id || !activitiesByTab) return null
+
+  const isListedIn = (tab) =>
+    (activitiesByTab[tab] || []).some((activity) => Number(activity.activityId) === id)
+
+  if (currentTab && isListedIn(currentTab)) return currentTab
+  return Object.keys(activitiesByTab).find(isListedIn) || null
+}

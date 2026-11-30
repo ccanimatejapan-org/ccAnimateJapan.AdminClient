@@ -1,8 +1,10 @@
 <script setup>
 import { computed } from 'vue'
+import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
 import { getCustomerDisplayName, getCustomerStatusLabel } from '@/modules/customer/utils/customerFilters'
 import { createCustomerTableColumns } from '@/modules/customer/utils/customerTableColumns'
 import { useTableSort } from '@/shared/composables/useTableSort'
+import { getColumnCellText, getVisibleColumns } from '@/shared/utils/tableColumns'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -10,11 +12,14 @@ const props = defineProps({
   mutatingId: { type: [Number, String], default: null },
   formatDateTime: { type: Function, required: true },
   formatCurrency: { type: Function, required: true },
+  // 頁面套用「欄位」自選後的欄位定義（useColumnPreferences）；沒給就用預設欄位
+  columns: { type: Array, default: null },
 })
 
-defineEmits(['open', 'delete', 'restore'])
+const emit = defineEmits(['open', 'delete', 'restore'])
 
-const columns = createCustomerTableColumns()
+const defaultColumns = createCustomerTableColumns()
+const visibleColumns = computed(() => getVisibleColumns(props.columns || defaultColumns))
 const {
   sortedItems,
   isSortActive,
@@ -22,16 +27,24 @@ const {
   getSortAriaSort,
   getSortButtonLabel,
   getSortIndicator,
-} = useTableSort(computed(() => props.items), columns, { key: 'lastOrderedAt', direction: 'desc' })
+} = useTableSort(computed(() => props.items), defaultColumns, { key: 'lastOrderedAt', direction: 'desc' })
 
-const viewIconPaths = [
-  'M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12Z',
-  'M12 9a3 3 0 1 1 0 6a3 3 0 0 1 0-6Z',
-]
-const banIconPaths = [
-  'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
-  'M4.93 4.93 19.07 19.07',
-]
+// 「⋯」選單：查看在前；停用（危險動作）放最後、紅字。已停用的顧客改成「恢復」（不是危險動作）。
+const getRowMenuItems = (item) => {
+  const isMutating = props.mutatingId === item.id
+  return [
+    { key: 'open', label: '查看顧客' },
+    item.isDelete
+      ? { key: 'restore', label: '恢復顧客', disabled: isMutating }
+      : { key: 'delete', label: '停用顧客', danger: true, disabled: isMutating },
+  ]
+}
+
+const handleRowAction = (item, action) => {
+  if (action === 'open') emit('open', item.id)
+  else if (action === 'delete') emit('delete', item)
+  else if (action === 'restore') emit('restore', item)
+}
 </script>
 
 <template>
@@ -40,8 +53,9 @@ const banIconPaths = [
       <thead>
         <tr>
           <th
-            v-for="column in columns"
+            v-for="column in visibleColumns"
             :key="column.key"
+            :class="`col-${column.key}`"
             :aria-sort="getSortAriaSort(column)"
           >
             <button
@@ -61,68 +75,51 @@ const banIconPaths = [
       </thead>
       <tbody>
         <tr v-if="isLoading && !items.length">
-          <td colspan="8" class="customer-table-empty">正在讀取顧客資料...</td>
+          <td :colspan="visibleColumns.length" class="customer-table-empty">正在讀取顧客資料...</td>
         </tr>
         <tr v-else-if="!items.length">
-          <td colspan="8" class="customer-table-empty">目前沒有顧客。</td>
+          <td :colspan="visibleColumns.length" class="customer-table-empty">目前沒有顧客。</td>
         </tr>
         <template v-else>
           <tr v-for="item in sortedItems" :key="item.id">
-            <td class="customer-cell-profile">
-              <div class="customer-profile">
+            <td v-for="column in visibleColumns" :key="column.key" :class="`col-${column.key}`">
+              <button
+                v-if="column.key === 'name'"
+                class="customer-profile"
+                type="button"
+                :title="`查看${getCustomerDisplayName(item)}的顧客詳情`"
+                @click="$emit('open', item.id)"
+              >
                 <img class="customer-avatar" :src="item.pictureUrl || '/cc-admin-mark.svg'" alt="" />
-                <div class="customer-profile__text">
+                <span class="customer-profile__text">
                   <strong>{{ getCustomerDisplayName(item) }}</strong>
                   <span v-if="item.name && item.name !== item.displayName">{{ item.name }}</span>
-                </div>
-              </div>
-            </td>
-            <td>{{ item.email || '—' }}</td>
-            <td>{{ item.phone || '—' }}</td>
-            <td class="customer-cell-number">{{ item.orderCount || 0 }}</td>
-            <td class="customer-cell-money">{{ formatCurrency(item.totalSpent) }}</td>
-            <td>{{ formatDateTime(item.lastOrderedAt) }}</td>
-            <td>
-              <span class="customer-status-badge" :class="{ 'is-deleted': item.isDelete }">
+                </span>
+              </button>
+              <template v-else-if="column.key === 'email'">{{ item.email || '—' }}</template>
+              <template v-else-if="column.key === 'phone'">{{ item.phone || '—' }}</template>
+              <span v-else-if="column.key === 'orderCount'" class="customer-cell-number">{{ item.orderCount || 0 }}</span>
+              <span v-else-if="column.key === 'totalSpent'" class="customer-cell-money">
+                {{ formatCurrency(item.totalSpent) }}
+              </span>
+              <template v-else-if="column.key === 'lastOrderedAt'">{{ formatDateTime(item.lastOrderedAt) }}</template>
+              <span
+                v-else-if="column.key === 'status'"
+                class="customer-status-badge"
+                :class="{ 'is-deleted': item.isDelete }"
+              >
                 {{ getCustomerStatusLabel(item.isDelete) }}
               </span>
-            </td>
-            <td>
-              <div class="customer-actions">
-                <button
-                  class="customer-icon-button"
-                  type="button"
-                  :aria-label="`查看${getCustomerDisplayName(item)}`"
-                  title="查看顧客"
-                  @click="$emit('open', item.id)"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path v-for="d in viewIconPaths" :key="d" :d="d" />
-                  </svg>
-                </button>
-                <button
-                  v-if="item.isDelete"
-                  class="customer-text-button"
-                  type="button"
-                  :disabled="mutatingId === item.id"
-                  @click="$emit('restore', item)"
-                >
-                  恢復
-                </button>
-                <button
-                  v-else
-                  class="customer-icon-button customer-icon-button--danger"
-                  type="button"
-                  :aria-label="`停用${getCustomerDisplayName(item)}`"
-                  title="停用顧客"
-                  :disabled="mutatingId === item.id"
-                  @click="$emit('delete', item)"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path v-for="d in banIconPaths" :key="d" :d="d" />
-                  </svg>
-                </button>
-              </div>
+              <RowActionsMenu
+                v-else-if="column.key === 'actions'"
+                :items="getRowMenuItems(item)"
+                :label="`${getCustomerDisplayName(item)} 的操作`"
+                accent="#432818"
+                @select="handleRowAction(item, $event)"
+              />
+              <span v-else class="table-text-cell" :title="getColumnCellText(column, item)">
+                {{ getColumnCellText(column, item) }}
+              </span>
             </td>
           </tr>
         </template>
@@ -143,7 +140,7 @@ const banIconPaths = [
 }
 .customer-table {
   width: 100%;
-  min-width: 1080px;
+  min-width: 680px;
   border-collapse: separate;
   border-spacing: 0;
   background: #faf5ef;
@@ -215,14 +212,37 @@ const banIconPaths = [
   color: #7a5640;
   font-weight: 700;
 }
-.customer-cell-profile {
+/* 名稱欄吃掉剩餘寬度；名稱按鈕開顧客詳情 */
+.customer-table .col-name {
+  width: 100%;
   text-align: left;
+  white-space: normal;
+}
+.customer-table th.col-name .table-sort-button {
+  justify-content: flex-start;
 }
 .customer-profile {
   display: flex;
-  min-width: 0;
+  min-width: 200px;
   align-items: center;
   gap: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 2px;
+  text-align: left;
+}
+.customer-profile:hover strong,
+.customer-profile:focus-visible strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.customer-profile:focus-visible {
+  outline: 2px solid #432818;
+  outline-offset: 2px;
 }
 .customer-avatar {
   width: 44px;
@@ -270,68 +290,5 @@ const banIconPaths = [
   border-color: #e7c5c7;
   background: #fff4f4;
   color: #9d3e46;
-}
-.customer-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-.customer-icon-button {
-  display: grid;
-  width: 40px;
-  min-height: 40px;
-  place-items: center;
-  border: 1px solid #d2b496;
-  border-radius: 999px;
-  background: #faf5ef;
-  color: #432818;
-  padding: 0;
-}
-.customer-icon-button svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.9;
-}
-.customer-icon-button:hover:not(:disabled) {
-  border-color: #432818;
-  color: #3d2618;
-}
-.customer-icon-button--danger {
-  border-color: #e7c5c7;
-  background: #fff4f4;
-  color: #9d3e46;
-}
-.customer-icon-button--danger:hover:not(:disabled) {
-  border-color: #b84d55;
-  background: #fff0f0;
-  color: #9d3e46;
-}
-.customer-icon-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-.customer-text-button {
-  min-height: 34px;
-  border: 1px solid #d2b496;
-  border-radius: 999px;
-  background: #f4e9dc;
-  color: #3d2618;
-  font-size: 0.86rem;
-  font-weight: 850;
-  padding: 0 12px;
-}
-.customer-text-button--danger {
-  border-color: #e7c5c7;
-  background: #fff4f4;
-  color: #9d3e46;
-}
-.customer-text-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
 }
 </style>

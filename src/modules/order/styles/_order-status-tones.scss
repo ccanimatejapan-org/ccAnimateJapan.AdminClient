@@ -1,0 +1,44 @@
+// 訂單狀態的顏色分組（對應 utils/orderStatuses.js 的 ORDER_STATUS_TONES）。
+// 狀態標籤（OrderStatusChip）和狀態快速篩選（OrderStatusFilter）共用，改顏色只改這裡。
+// 用法：@include tones.order-status-tones('.order-status-chip') 會產生 .order-status-chip--todo 等 class，
+// 每個 class 設定 --chip-bg / --chip-border / --chip-text 三個變數。
+@mixin order-status-tones($block) {
+  // 要我處理（顧客已下單）
+  #{$block}--todo {
+    --chip-bg: #fdecee;
+    --chip-border: #f0c4c8;
+    --chip-text: #a3313c;
+  }
+
+  // 等顧客（已寄確認信，等付款）
+  #{$block}--waiting {
+    --chip-bg: #fff5e3;
+    --chip-border: #efd5a4;
+    --chip-text: #875714;
+  }
+
+  #{$block}--paid {
+    --chip-bg: #e8f5ee;
+    --chip-border: #bfe0cc;
+    --chip-text: #1f6b45;
+  }
+
+  // 商品流程中（預購已完成 / 已入庫 / 已聯絡出貨）
+  #{$block}--fulfilling {
+    --chip-bg: #eaf1fa;
+    --chip-border: #c4d6ec;
+    --chip-text: #2c5b90;
+  }
+
+  #{$block}--done {
+    --chip-bg: #f1f3f2;
+    --chip-border: #d9dfdc;
+    --chip-text: #5d6a64;
+  }
+
+  #{$block}--canceled {
+    --chip-bg: #f5f6f5;
+    --chip-border: #e1e5e3;
+    --chip-text: #86918c;
+  }
+}

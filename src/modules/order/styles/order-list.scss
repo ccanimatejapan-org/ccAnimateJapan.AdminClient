@@ -61,9 +61,20 @@
   gap: 18px;
 }
 
+// 版面夠寬（見 OrderListPage 的 ORDER_DETAIL_INLINE_MIN_WIDTH）且明細打開時：活動 / 表格 / 明細三欄
+.orders-layout--with-detail {
+  grid-template-columns: 240px minmax(0, 1fr) 380px;
+}
+
+// 明細側欄捲動時固定在畫面上（只在 DetailDrawer inline 模式加這個 class；抽屜模式是 fixed，不能被蓋掉）
+.order-detail-column {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+}
+
 .activity-panel,
-.orders-panel,
-.detail-panel {
+.orders-panel {
   position: relative;
   min-width: 0;
   overflow: hidden;
@@ -76,8 +87,7 @@
 }
 
 .activity-panel::before,
-.orders-panel::before,
-.detail-panel::before {
+.orders-panel::before {
   position: absolute;
   inset: 0 0 auto;
   height: 5px;
@@ -107,17 +117,10 @@
   gap: 12px;
 }
 
-.orders-header-actions,
-.table-actions,
-.detail-header-actions {
+.orders-header-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.table-actions .link-button,
-.table-actions .danger-link-button {
-  display: none;
 }
 
 .panel-title h2,
@@ -139,12 +142,21 @@
   padding: 5px 10px;
 }
 
-.activity-list,
-.detail-items {
+.activity-list {
   display: grid;
   gap: 10px;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// 流程步驟：序號 + 名稱 + 這個階段的活動數
 .order-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -156,17 +168,47 @@
 }
 
 .order-tab {
+  display: inline-flex;
   flex: 1 1 0;
-  min-width: 96px;
+  min-width: 120px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: #6b543a;
   font-size: 0.9rem;
   font-weight: 800;
-  padding: 8px 14px;
+  padding: 8px 12px;
   cursor: pointer;
   transition: background 0.18s ease, color 0.18s ease;
+}
+
+.order-tab__step {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.order-tab__count {
+  display: inline-grid;
+  min-width: 24px;
+  height: 22px;
+  place-items: center;
+  border-radius: 999px;
+  background: #f4e7d8;
+  color: #6f4313;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  padding: 0 7px;
 }
 
 .order-tab:hover:not(.order-tab--active):not(:disabled) {
@@ -176,6 +218,11 @@
 .order-tab--active {
   background: #c48445;
   color: #fff8ea;
+}
+
+.order-tab--active .order-tab__count {
+  background: rgb(255 255 255 / 24%);
+  color: #ffffff;
 }
 
 .order-tab:disabled:not(.order-tab--active) {
@@ -377,16 +424,16 @@ a.store-pickup-bar__link:hover {
 }
 
 .store-pickup-bar__button {
+  display: inline-grid;
   flex-shrink: 0;
-  min-height: 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
   border: 1px solid #e3c8a8;
   border-radius: 999px;
   background: #ffffff;
   color: #8a5b24;
-  font-size: 0.84rem;
-  font-weight: 800;
-  padding: 0 14px;
-  white-space: nowrap;
+  padding: 0;
   cursor: pointer;
 }
 
@@ -409,23 +456,16 @@ a.store-pickup-bar__link:hover {
   padding: 16px;
 }
 
-.filter-bar {
+.filter-search {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) 180px;
-  align-items: end;
-  gap: 12px;
-}
-
-.filter-bar label {
-  display: grid;
+  max-width: 420px;
   gap: 6px;
   color: #59665f;
   font-size: 0.82rem;
   font-weight: 750;
 }
 
-.filter-bar input,
-.filter-bar select {
+.filter-search input {
   width: 100%;
   min-height: 42px;
   border: 1px solid #eaded2;
@@ -453,26 +493,15 @@ a.store-pickup-bar__link:hover {
   font-weight: 700;
 }
 
-.ghost-button,
-.link-button {
-  min-height: 44px;
-  border-radius: 999px;
-  font-weight: 800;
-  padding: 0 16px;
-}
-
 .bulk-status-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-grid;
+  width: 40px;
   height: 40px;
+  place-items: center;
   border: 0;
   border-radius: 999px;
   color: #ffffff;
-  font-size: 0.85rem;
-  font-weight: 800;
-  padding: 0 14px;
-  white-space: nowrap;
+  padding: 0;
   cursor: pointer;
 }
 
@@ -497,120 +526,17 @@ a.store-pickup-bar__link:hover {
   opacity: 0.6;
 }
 
-.bulk-status-button svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.9;
-}
-
-.ghost-button {
-  border: 1px solid #e8d8c8;
-  background: #fffdf9;
-  color: #25352f;
-}
-
-.ghost-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.link-button {
-  border: 1px solid #e8d8c8;
-  background: #fffaf4;
-  color: #8a5b24;
-}
-
-.table-action-button {
-  min-height: 40px;
-  border: 1px solid #e8d8c8;
-  border-radius: 999px;
-  background: #fffdf9;
-  color: #8a5b24;
-  padding: 0 12px;
-}
-
-.table-action-button:hover:not(:disabled) {
-  border-color: #c48445;
-  box-shadow: 0 8px 18px rgb(196 132 69 / 14%);
-}
-
-.table-action-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.table-action-button--edit,
-.table-action-button--download,
-.table-action-button--email {
-  border-color: #c48445;
-  background: #c48445;
-  color: #ffffff;
-}
-
-.table-action-button--edit:hover:not(:disabled),
-.table-action-button--download:hover:not(:disabled),
-.table-action-button--email:hover:not(:disabled) {
-  border-color: #a86b33;
-  background: #a86b33;
-  color: #ffffff;
-  box-shadow: 0 8px 18px rgb(196 132 69 / 16%);
-}
-
-.table-action-button--line {
-  border-color: #06c755;
-  background: #06c755;
-  color: #ffffff;
-}
-
-.table-action-button--line:hover:not(:disabled) {
-  border-color: #05a847;
-  background: #05a847;
-  color: #ffffff;
-  box-shadow: 0 8px 18px rgb(6 199 85 / 18%);
-}
-
-.icon-action-button {
-  display: grid;
-  width: 40px;
-  min-width: 40px;
-  place-items: center;
-  padding: 0;
-}
-
-.table-button-svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.9;
-}
-
-.danger-link-button {
-  min-height: 44px;
-  border: 1px solid #e7c5c7;
-  border-radius: 999px;
-  background: #fff4f4;
-  color: #9d3e46;
-  font-weight: 800;
-  padding: 0 16px;
-}
-
 .table-wrap {
   overflow-x: auto;
   border: 1px solid #eaded2;
   border-radius: 8px;
 }
 
+// 6 欄 + 勾選欄（LINE 名稱、帳號後五碼移到明細）：一般寬度不用左右捲，更窄時才在外框內捲
 table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 920px;
+  min-width: 680px;
 }
 
 th,
@@ -675,22 +601,168 @@ td {
   font-size: 0.9rem;
 }
 
+td.col-total,
+th.col-total {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+td.col-createdAt {
+  white-space: nowrap;
+}
+
+th.col-actions,
+td.col-actions {
+  width: 1%;
+  text-align: center;
+}
+
+// 訂單編號是開明細的入口（列表不再放「查看」按鈕）
+.order-number-button {
+  border: 0;
+  background: transparent;
+  color: #6f4313;
+  cursor: pointer;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 850;
+  padding: 2px 0;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: rgb(196 132 69 / 40%);
+  text-underline-offset: 3px;
+}
+
+.order-number-button:hover {
+  color: #c48445;
+  text-decoration-color: currentColor;
+}
+
+.order-number-button:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid #c48445;
+  outline-offset: 2px;
+}
+
+// 目前在下方明細顯示的那一筆
+tbody tr.order-row--selected > td {
+  background: #fff8ef;
+}
+
+tbody tr.order-row--selected > td:first-child {
+  box-shadow: inset 3px 0 0 #c48445;
+}
+
 tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.status-chip {
-  display: inline-flex;
-  min-width: 34px;
-  min-height: 28px;
+// 勾選欄：不在「欄位」選單裡，永遠顯示在最左邊
+th.col-select,
+td.col-select {
+  width: 1%;
+  padding-right: 4px;
+  text-align: center;
+}
+
+.row-checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #c48445;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.row-checkbox:disabled {
+  cursor: not-allowed;
+}
+
+tbody tr.order-row--checked > td {
+  background: #fdf1e2;
+}
+
+// 勾選後的批次工具列（深色，和一般篩選區分開）
+.selection-toolbar {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  border: 1px solid #e8d8c8;
-  border-radius: 999px;
-  background: #fffaf4;
-  color: #8a5b24;
+  gap: 10px 14px;
+  border-radius: 12px;
+  background: #2b211a;
+  box-shadow: 0 10px 28px rgb(43 33 26 / 24%);
+  color: #fff7eb;
+  padding: 10px 12px 10px 18px;
+}
+
+.selection-toolbar__count {
+  font-variant-numeric: tabular-nums;
   font-weight: 850;
 }
+
+.selection-toolbar__warning {
+  border-radius: 999px;
+  background: rgb(255 214 153 / 16%);
+  color: #ffd699;
+  font-size: 0.84rem;
+  font-weight: 750;
+  padding: 4px 10px;
+}
+
+.selection-toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.selection-toolbar__button {
+  display: inline-grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgb(255 247 235 / 28%);
+  border-radius: 999px;
+  background: rgb(255 247 235 / 8%);
+  color: #fff7eb;
+  cursor: pointer;
+  padding: 0;
+}
+
+.selection-toolbar__button:hover:not(:disabled) {
+  background: rgb(255 247 235 / 16%);
+}
+
+.selection-toolbar__button--primary {
+  border-color: #c48445;
+  background: #c48445;
+  color: #ffffff;
+}
+
+.selection-toolbar__button--primary:hover:not(:disabled) {
+  background: #a86b33;
+}
+
+.selection-toolbar__button--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: #e9d6c1;
+}
+
+.selection-toolbar__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.selection-toolbar__button:focus-visible,
+.row-checkbox:focus-visible {
+  outline: 2px solid #f0b878;
+  outline-offset: 2px;
+}
+
 
 .pager {
   justify-content: flex-end;
@@ -698,129 +770,9 @@ tbody tr:last-child td {
   font-size: 0.9rem;
 }
 
-.detail-panel {
-  display: grid;
-  gap: 16px;
-  padding: 18px;
-}
-
-// 明細資訊一列三欄；手機寬度（<= 620px）改單欄，見檔尾 media query。
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 16px;
-  margin: 0;
-}
-
-.detail-grid div {
-  min-width: 0;
-}
-
-// 不屬於三欄固定排列的欄位（例如有補運費時才出現的「自行補運費」）獨佔一整列。
-.detail-grid .detail-grid__wide {
-  grid-column: 1 / -1;
-}
-
-.detail-grid dt {
-  color: #8a6c61;
-  font-size: 0.78rem;
-  font-weight: 800;
-}
-
-.detail-grid dd {
-  margin: 4px 0 0;
-  overflow-wrap: anywhere;
-  color: #25352f;
-}
-
-.detail-item {
-  display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid #eaded2;
-  border-radius: 8px;
-  background: #fffdf9;
-  padding: 10px;
-}
-
-.detail-image {
-  width: 52px;
-  height: 52px;
-  border-radius: 8px;
-  object-fit: cover;
-}
-
-.detail-item div {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-
-.detail-item strong,
-.detail-item span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.detail-item span {
-  color: #59665f;
-  font-size: 0.86rem;
-}
-
-.detail-item-info {
-  overflow-wrap: anywhere;
-  color: #7a6257;
-  font-size: 0.82rem;
-  line-height: 1.45;
-}
-
-.detail-total-breakdown {
-  display: flex;
-  width: fit-content;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  margin: 0 4px 8px auto;
-  color: #7a6257;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.detail-total {
-  display: flex;
-  width: fit-content;
-  min-width: 250px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin-left: auto;
-  border: 1px solid #e8d8c8;
-  border-radius: 999px;
-  background: #fff7ed;
-  color: #8a5b24;
-  padding: 12px 20px;
-}
-
-.detail-total span {
-  font-size: 0.92rem;
-  font-weight: 800;
-}
-
-.detail-total strong {
-  color: #25352f;
-  font-size: 1.35rem;
-  line-height: 1;
-}
-
 @media (max-width: 980px) {
   .orders-layout {
     grid-template-columns: 1fr;
-  }
-
-  .filter-bar {
-    grid-template-columns: 1fr 1fr;
   }
 }
 
@@ -839,11 +791,6 @@ tbody tr:last-child td {
     gap: 12px;
   }
 
-  .filter-bar,
-  .detail-grid {
-    grid-template-columns: 1fr;
-  }
-
   .filter-actions {
     align-items: stretch;
     flex-direction: column;
@@ -858,12 +805,6 @@ tbody tr:last-child td {
   .store-pickup-bar__content {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .detail-total {
-    width: 100%;
-    min-width: 0;
-    margin-left: 0;
   }
 
   .orders-panel {

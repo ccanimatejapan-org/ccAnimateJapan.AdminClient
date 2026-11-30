@@ -1,19 +1,24 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import OrderDeleteConfirmDialog from '@/modules/order/components/OrderDeleteConfirmDialog.vue'
 import OrderBulkStatusConfirmDialog from '@/modules/order/components/OrderBulkStatusConfirmDialog.vue'
+import OrderSelectionBulkDialog from '@/modules/order/components/OrderSelectionBulkDialog.vue'
 import ActivityStorePickupUrlDialog from '@/modules/order/components/ActivityStorePickupUrlDialog.vue'
+import OrderDetailPanel from '@/modules/order/components/OrderDetailPanel.vue'
 import OrderFormDialog from '@/modules/order/components/OrderFormDialog.vue'
+import OrderStatusChip from '@/modules/order/components/OrderStatusChip.vue'
+import OrderStatusFilter from '@/modules/order/components/OrderStatusFilter.vue'
 import { useOrders, ORDER_ACTIVITY_TABS } from '@/modules/order/composables/useOrders'
+import { useOrderBulkSelection, ORDER_BULK_ACTIONS } from '@/modules/order/composables/useOrderBulkSelection'
 import { useOrderForm } from '@/modules/order/composables/useOrderForm'
 import { useOrderRowActions } from '@/modules/order/composables/useOrderRowActions'
 import { useNewOrdersStore } from '@/modules/order/stores/newOrdersStore'
 import { createOrderColumns } from '@/modules/order/utils/orderColumns'
+import { MAX_BULK_ORDER_COUNT } from '@/modules/order/utils/orderSelection'
 import {
   formatOrderNumber,
-  getLineNotificationActionLabel,
   isValidStorePickupUrl,
 } from '@/modules/order/utils/orderDisplay'
 import {
@@ -27,80 +32,74 @@ import {
   bulkUpdateActivityOrderStatus,
   updateActivityStorePickupUrl,
 } from '@/modules/order/api/orderApi'
+import DetailDrawer from '@/shared/components/DetailDrawer.vue'
 import PageHeading from '@/shared/components/PageHeading.vue'
 import PageShell from '@/shared/components/PageShell.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
+import ColumnPicker from '@/shared/components/ColumnPicker.vue'
+import RowActionsMenu from '@/shared/components/RowActionsMenu.vue'
+import { useDialogScrollLock } from '@/shared/composables/useDialogScrollLock'
+import { useColumnPreferences } from '@/shared/composables/useColumnPreferences'
+import { useElementWidth } from '@/shared/composables/useElementWidth'
 import { useTableSort } from '@/shared/composables/useTableSort'
 import { useTablePagination } from '@/shared/composables/useTablePagination'
+import { findItemIndexById, getAdjacentItem } from '@/shared/utils/detailNavigation'
 import { formatCurrency } from '@/shared/utils/format'
+import { getVisibleColumns } from '@/shared/utils/tableColumns'
 import { ActivityEnum, toDisplayDateTime } from '@/modules/activity/utils/activityMapper'
 import {
-  ORDER_STATUS_FILTER_OPTIONS,
   ORDER_STATUS_OPTIONS,
   PAYMENT_STATUS_OPTIONS,
   SHIPPING_PAYMENT_STATUS_OPTIONS,
   getOrderStatusLabel,
-  getPaymentStatusLabel,
-  getShippingPaymentStatusLabel,
 } from '@/modules/order/utils/orderStatuses'
-
-const viewIconPaths = [
-  'M2.5 12s3.6-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.6 6.5-9.5 6.5S2.5 12 2.5 12Z',
-  'M12 9a3 3 0 1 1 0 6a3 3 0 0 1 0-6Z',
-]
-const editIconPaths = [
-  'M12 20h9',
-  'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z',
-]
-const downloadIconPaths = [
-  'M12 3v11',
-  'm7 10 5 5 5-5',
-  'M5 16v4h14v-4',
-]
-const mailIconPaths = [
-  'M4 6h16v12H4z',
-  'm4 7 8 6 8-6',
-]
-const lineIconPaths = [
-  'M12 4c-4.97 0-9 3.13-9 7 0 2.4 1.55 4.52 3.92 5.78L6.5 20l3.5-2.06c.65.1 1.32.16 2 .16 4.97 0 9-3.13 9-7.05S16.97 4 12 4Z',
-  'M8.5 11h.01',
-  'M12 11h.01',
-  'M15.5 11h.01',
-]
-const cartIconPaths = [
-  'M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.2a2 2 0 0 0 2-1.6L21 7H6',
-  'M10 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
-  'M17 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
-]
-const truckIconPaths = [
-  'M3 7h11v9H3z',
-  'M14 10h4l3 3v3h-7z',
-  'M7 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
-  'M17 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
-]
+import ActionIcon from '@/shared/components/ActionIcon.vue'
+import AppButton from '@/shared/components/AppButton.vue'
+import { NAV_ICON_PATHS } from '@/shared/constants/navigation'
 
 const BULK_STATUS_PREORDER_COMPLETED = 4
 const BULK_STATUS_STOCKED = 5
 const BULK_SOURCE_CUSTOMER_PAID = 3
+
+// 訂單頁版面（活動列表 + 訂單表格）寬度到這裡以上，明細排在表格右邊（不蓋住表格）；
+// 不到就從右側滑出蓋在表格上。240（活動）+ 684（表格欄，含內距，表格最小 640）+ 380（明細）+ 兩個間距 36。
+const ORDER_DETAIL_INLINE_MIN_WIDTH = 1340
 
 const errorMessage = ref('')
 const statusMessage = ref('')
 const selectedOrder = ref(null)
 const isLoadingDetail = ref(false)
 const highlightedOrderId = ref(null)
+// 明細是否打開。和 selectedOrder 分開：編輯訂單也會載入 selectedOrder，但不代表要打開明細。
+const isDetailVisible = ref(false)
 
 const route = useRoute()
 
-// 未處理訂單數：與頁首鈴鐺共用同一份全域計數，這裡用來在活動列表標示各活動待處理筆數
+// 未處理訂單數：與側欄訂單徽章共用同一份全域資料，這裡用來在活動列表標示各活動待處理筆數
 const newOrdersStore = useNewOrdersStore()
 const { countsByActivity } = storeToRefs(newOrdersStore)
 const pendingOrderCount = (activityId) => countsByActivity.value[activityId] || 0
 
-const orderStatusOptions = ORDER_STATUS_FILTER_OPTIONS
 const mutationOrderStatusOptions = ORDER_STATUS_OPTIONS
 const paymentStatusOptions = PAYMENT_STATUS_OPTIONS
 
 const orderColumns = createOrderColumns()
+// 「欄位」選單自選的顯示欄位（記在瀏覽器）；排序仍用原本的 orderColumns
+const {
+  columns: displayedOrderColumns,
+  columnOptions: orderColumnOptions,
+  hasCustomColumns: hasCustomOrderColumns,
+  setColumnVisible: setOrderColumnVisible,
+  resetColumns: resetOrderColumns,
+} = useColumnPreferences('cc-admin:columns:orders', orderColumns)
+const visibleOrderColumns = computed(() => getVisibleColumns(displayedOrderColumns.value))
+
+// 每列只留一個「⋯」選單；點訂單編號也能看明細。刪除放最後、紅字，降低誤按。
+const orderRowMenuItems = [
+  { key: 'view', label: '查看明細' },
+  { key: 'edit', label: '編輯訂單' },
+  { key: 'delete', label: '刪除訂單', danger: true },
+]
 
 const {
   activities,
@@ -114,11 +113,15 @@ const {
   statusFilter,
   selectedActivity,
   selectedActivityReadOnly,
+  keywordFilteredOrders,
   filteredOrders,
   totalCount,
   hasFiltersApplied,
   activityTab,
+  tabActivityCounts,
   loadActivities,
+  loadTabSummaries,
+  findActivityTab,
   loadDeliveryTypes,
   loadProducts,
   loadOrders,
@@ -128,7 +131,7 @@ const {
 } = useOrders({ errorMessage, selectedOrder })
 
 // 訂單狀態 / 內容變更（編輯、批次改狀態、刪除、寄確認信）後的立即重整：
-// 訂單頁資料（活動列表、訂單、明細）與頁首鈴鐺 / 活動徽章的未處理計數一起重新取得。
+// 訂單頁資料（活動列表、訂單、明細）與側欄 / 活動徽章的未處理訂單一起重新取得。
 const refreshOrderPage = () => Promise.all([refreshAfterOrderChange(), newOrdersStore.refresh()])
 
 const activityTabs = [
@@ -152,14 +155,10 @@ const currentTabBulkStatus = computed(() => currentTabConfig.value.bulkStatus ||
 const currentTabBulkSourceStatus = computed(() => currentTabConfig.value.bulkSourceStatus ?? null)
 
 // 一鍵批次改狀態只在活動「已結束」時開放（活動仍在進行中時，訂單流程還沒進到收單／出貨階段）。
+// 按不了時按鈕直接不顯示。
 const canBulkUpdateSelectedActivity = computed(() =>
   Number(selectedActivity.value?.status) === ActivityEnum.Ended,
 )
-const bulkDisabledReason = computed(() => {
-  if (!selectedActivityId.value) return '請先選擇活動'
-  if (!canBulkUpdateSelectedActivity.value) return '活動尚未結束，無法批次更新'
-  return ''
-})
 
 const {
   sortedItems: sortedOrders,
@@ -173,12 +172,50 @@ const {
 
 const {
   page,
+  pageSize,
   totalPages,
   paginatedItems: pagedOrders,
   paginationSummary,
   goToPreviousPage,
   goToNextPage,
 } = useTablePagination(sortedOrders)
+
+// 勾選訂單 → 黑色工具列批次改狀態（3～7）/ 寄確認信。選取只留在目前篩選後的清單裡。
+const {
+  selectedCount: selectedOrderCount,
+  isOverSelectionLimit,
+  pageSelectionState,
+  statusPlan: bulkSelectionStatusPlan,
+  emailPlan: bulkSelectionEmailPlan,
+  bulkAction: selectionBulkAction,
+  isBulkSubmitting: isSelectionBulkSubmitting,
+  emailProgress: selectionEmailProgress,
+  isOrderSelected,
+  toggleOrderSelection,
+  togglePageSelection,
+  clearSelection: clearOrderSelection,
+  openBulkAction: openSelectionBulkAction,
+  closeBulkAction: closeSelectionBulkAction,
+  confirmBulkStatus: confirmSelectionBulkStatus,
+  confirmBulkEmail: confirmSelectionBulkEmail,
+} = useOrderBulkSelection({
+  visibleOrders: filteredOrders,
+  pageOrders: pagedOrders,
+  errorMessage,
+  statusMessage,
+  refreshAfterChange: refreshOrderPage,
+})
+
+const selectionDialogCounts = computed(() =>
+  selectionBulkAction.value === ORDER_BULK_ACTIONS.EMAIL
+    ? { actionable: bulkSelectionEmailPlan.value.orderIds.length, skipped: bulkSelectionEmailPlan.value.skippedCount }
+    : { actionable: bulkSelectionStatusPlan.value.orderIds.length, skipped: bulkSelectionStatusPlan.value.canceledCount },
+)
+
+const confirmSelectionBulkAction = (orderStatus) => {
+  if (selectionBulkAction.value === ORDER_BULK_ACTIONS.EMAIL) confirmSelectionBulkEmail()
+  else confirmSelectionBulkStatus(orderStatus)
+}
 
 const {
   orderForm,
@@ -248,17 +285,72 @@ const resetFilters = () => {
   page.value = 1
 }
 
+let detailRequestToken = 0
+
+// 打開 / 切換明細。明細已經開著（↑ ↓、上一筆 / 下一筆）時不顯示全域 loading 遮罩，
+// 連按時只採用最後一次的回應。
 const openOrderDetail = async (orderId) => {
+  const token = ++detailRequestToken
   isLoadingDetail.value = true
   errorMessage.value = ''
 
   try {
-    selectedOrder.value = await getOrderDetail(orderId)
+    const detail = await getOrderDetail(orderId, { silent: isDetailShown.value })
+    if (token !== detailRequestToken) return
+    selectedOrder.value = detail
+    isDetailVisible.value = Boolean(detail)
   } catch (err) {
+    if (token !== detailRequestToken) return
     errorMessage.value = err?.message || '訂單明細載入失敗'
   } finally {
-    isLoadingDetail.value = false
+    if (token === detailRequestToken) isLoadingDetail.value = false
   }
+}
+
+const isDetailShown = computed(() => isDetailVisible.value && Boolean(selectedOrder.value))
+
+const closeOrderDetail = () => {
+  detailRequestToken += 1
+  isLoadingDetail.value = false
+  isDetailVisible.value = false
+  selectedOrder.value = null
+}
+
+watch(selectedOrder, (order) => {
+  if (!order) isDetailVisible.value = false
+})
+
+// 上一筆 / 下一筆照目前篩選 + 排序後的完整清單（可跨表格分頁）
+const selectedOrderIndex = computed(() => findItemIndexById(sortedOrders.value, selectedOrder.value?.id))
+const hasPreviousOrder = computed(() => selectedOrderIndex.value > 0)
+const hasNextOrder = computed(
+  () => selectedOrderIndex.value >= 0 && selectedOrderIndex.value < sortedOrders.value.length - 1,
+)
+const orderDetailPosition = computed(() =>
+  selectedOrderIndex.value >= 0 ? `${selectedOrderIndex.value + 1} / ${sortedOrders.value.length}` : '',
+)
+
+const showAdjacentOrder = (step) => {
+  const target = getAdjacentItem(sortedOrders.value, selectedOrder.value?.id, step)
+  if (target) openOrderDetail(target.id)
+}
+const showPreviousOrder = () => showAdjacentOrder(-1)
+const showNextOrder = () => showAdjacentOrder(1)
+
+// 切到別頁的訂單時，表格跟著翻到那一頁，讓標示的那一列看得到
+watch(
+  () => selectedOrder.value?.id,
+  (orderId) => {
+    if (!isDetailVisible.value) return
+    const index = findItemIndexById(sortedOrders.value, orderId)
+    if (index < 0) return
+    const targetPage = Math.floor(index / pageSize.value) + 1
+    if (targetPage !== page.value) page.value = targetPage
+  },
+)
+
+const editFromOrderDetail = () => {
+  if (selectedOrder.value) openEditOrder(selectedOrder.value)
 }
 
 const openDeleteOrder = (order) => {
@@ -272,6 +364,12 @@ const openDeleteEditingOrder = () => {
 
 const closeDeleteDialog = () => {
   deleteTargetOrder.value = null
+}
+
+const handleOrderRowAction = (order, action) => {
+  if (action === 'view') openOrderDetail(order.id)
+  else if (action === 'edit') openEditOrder(order)
+  else if (action === 'delete') openDeleteOrder(order)
 }
 
 // 刪除成功後立刻重整；重整期間 isDeletingOrder 維持 true，避免重複觸發。
@@ -394,7 +492,7 @@ const confirmBulkStatusUpdate = async (payload) => {
 
 watch(selectedActivityId, async () => {
   page.value = 1
-  selectedOrder.value = null
+  closeOrderDetail()
   await loadOrders()
 })
 
@@ -402,9 +500,52 @@ watch([searchKeyword, statusFilter], () => {
   page.value = 1
 })
 
+const isAnyOrderDialogOpen = computed(() =>
+  Boolean(
+    isOrderDialogOpen.value
+    || deleteTargetOrder.value
+    || bulkStatusTarget.value
+    || isStorePickupDialogOpen.value
+    || selectionBulkAction.value,
+  ),
+)
+
+// 版面夠寬時明細排在表格右邊（非遮罩式），否則是從右側滑出的抽屜
+const layoutEl = ref(null)
+const layoutWidth = useElementWidth(layoutEl)
+const isDetailInline = computed(() => layoutWidth.value >= ORDER_DETAIL_INLINE_MIN_WIDTH)
+
+// 抽屜模式下，開表單 / 確認視窗時先把抽屜收起來（視窗關掉後明細會再出現），避免兩層疊在一起
+const isDetailRendered = computed(() =>
+  isDetailShown.value && (isDetailInline.value || !isAnyOrderDialogOpen.value),
+)
+
+useDialogScrollLock(computed(() =>
+  isAnyOrderDialogOpen.value || (isDetailShown.value && !isDetailInline.value),
+))
+
+const isTypingTarget = (element) =>
+  Boolean(element) && (element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName))
+
+// 明細開著時，鍵盤 ↑ ↓ 切換上一筆 / 下一筆。正在輸入文字、開著視窗、
+// 或其他元件已經處理掉這個按鍵（例如「⋯」選單裡的方向鍵）時不動作。
+const onDetailNavigationKeydown = (event) => {
+  if (!isDetailShown.value || isAnyOrderDialogOpen.value) return
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (isTypingTarget(event.target)) return
+
+  if (event.key === 'ArrowDown' && hasNextOrder.value) {
+    event.preventDefault()
+    showNextOrder()
+  } else if (event.key === 'ArrowUp' && hasPreviousOrder.value) {
+    event.preventDefault()
+    showPreviousOrder()
+  }
+}
+
 let highlightTimer = null
 
-// 從頁首「新訂單」下拉點進來時，暫時標示該筆訂單（幾秒後淡出）
+// 從首頁「兩週內的訂單」等處點進來時，暫時標示該筆訂單（幾秒後淡出）
 const highlightOrder = (orderId) => {
   highlightedOrderId.value = orderId
   if (highlightTimer) clearTimeout(highlightTimer)
@@ -414,17 +555,26 @@ const highlightOrder = (orderId) => {
   }, 5000)
 }
 
-// 依網址參數選取活動並標示訂單（onMounted 與換頁時各套用一次）
-const applyRouteSelection = () => {
+// 依網址參數選取活動、標示訂單並打開它的明細（onMounted 與換頁時各套用一次）。
+// 活動不在目前的流程分頁時（例如從活動商品頁的「訂單」頁籤進來），先切到該活動所在的分頁。
+// 入口：首頁「兩週內的訂單」、顧客詳情的訂單、Ctrl K 全域搜尋。
+const applyRouteSelection = async () => {
   const activityIdParam = Number(route.query.activityId)
   const orderIdParam = Number(route.query.orderId)
 
   if (activityIdParam && Number(selectedActivityId.value) !== activityIdParam) {
+    const targetTab = findActivityTab(activityIdParam)
+    if (targetTab && targetTab !== activityTab.value) {
+      await switchActivityTab(targetTab)
+    }
     selectedActivityId.value = activityIdParam
   }
 
   if (orderIdParam) {
     highlightOrder(orderIdParam)
+    // 等「換活動」的 watcher 先跑完（它會關掉明細），再打開這筆的明細
+    await nextTick()
+    openOrderDetail(orderIdParam)
   }
 }
 
@@ -434,11 +584,13 @@ watch(
 )
 
 onMounted(async () => {
-  await Promise.all([loadActivities(), loadDeliveryTypes()])
-  applyRouteSelection()
+  document.addEventListener('keydown', onDetailNavigationKeydown)
+  await Promise.all([loadActivities(), loadDeliveryTypes(), loadTabSummaries()])
+  await applyRouteSelection()
 })
 
 onUnmounted(() => {
+  document.removeEventListener('keydown', onDetailNavigationKeydown)
   if (highlightTimer) clearTimeout(highlightTimer)
 })
 </script>
@@ -449,19 +601,17 @@ onUnmounted(() => {
       <div class="orders-hero__title">
         <span class="orders-hero__icon" aria-hidden="true">
           <svg viewBox="0 0 24 24">
-            <path d="M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2Z" />
-            <path d="M8 8h8" />
-            <path d="M8 12h8" />
-            <path d="M8 16h5" />
+            <path v-for="path in NAV_ICON_PATHS.receipt" :key="path" :d="path" />
           </svg>
         </span>
         <PageHeading title="訂單管理" />
       </div>
     </section>
 
-    <nav class="order-tabs" role="tablist" aria-label="訂單分頁">
+    <!-- 流程步驟：序號表示順序，數字是這個階段有幾個活動（背景取得，還不知道時不顯示） -->
+    <nav class="order-tabs" role="tablist" aria-label="訂單流程">
       <button
-        v-for="tab in activityTabs"
+        v-for="(tab, index) in activityTabs"
         :key="tab.value"
         type="button"
         role="tab"
@@ -471,7 +621,15 @@ onUnmounted(() => {
         :disabled="isLoadingActivities || activityTab === tab.value"
         @click="switchActivityTab(tab.value)"
       >
-        {{ tab.label }}
+        <span class="order-tab__step" aria-hidden="true">{{ index + 1 }}</span>
+        <span class="order-tab__label">{{ tab.label }}</span>
+        <span
+          v-if="tabActivityCounts[tab.value] !== null"
+          class="order-tab__count"
+          :title="`這個階段有 ${tabActivityCounts[tab.value]} 個活動`"
+        >
+          {{ tabActivityCounts[tab.value] }}<span class="visually-hidden"> 個活動</span>
+        </span>
       </button>
     </nav>
 
@@ -483,7 +641,11 @@ onUnmounted(() => {
       {{ statusMessage }}
     </MessageBlock>
 
-    <div class="orders-layout">
+    <div
+      ref="layoutEl"
+      class="orders-layout"
+      :class="{ 'orders-layout--with-detail': isDetailShown && isDetailInline }"
+    >
       <aside class="activity-panel">
         <div class="panel-title">
           <h2>活動</h2>
@@ -560,32 +722,26 @@ onUnmounted(() => {
           </div>
           <div class="orders-header-actions">
             <button
-              v-if="currentTabBulkStatus === BULK_STATUS_PREORDER_COMPLETED"
+              v-if="currentTabBulkStatus === BULK_STATUS_PREORDER_COMPLETED && selectedActivityId && canBulkUpdateSelectedActivity"
               class="bulk-status-button bulk-status-button--preorder"
               type="button"
               aria-label="將此活動所有訂單改為預購已完成"
-              :title="bulkDisabledReason || '一鍵改為「預購已完成」'"
-              :disabled="!selectedActivityId || !canBulkUpdateSelectedActivity || isBulkUpdatingStatus"
+              title="一鍵改為「預購已完成」"
+              :disabled="isBulkUpdatingStatus"
               @click="openBulkStatusDialog(BULK_STATUS_PREORDER_COMPLETED)"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path v-for="path in cartIconPaths" :key="path" :d="path" />
-              </svg>
-              <span>一鍵改為「預購已完成」</span>
+              <ActionIcon name="preorderDone" />
             </button>
             <button
-              v-if="currentTabBulkStatus === BULK_STATUS_STOCKED"
+              v-if="currentTabBulkStatus === BULK_STATUS_STOCKED && selectedActivityId && canBulkUpdateSelectedActivity"
               class="bulk-status-button bulk-status-button--stocked"
               type="button"
               aria-label="將此活動所有訂單改為商品已入庫"
-              :title="bulkDisabledReason || '一鍵改為「商品已入庫」'"
-              :disabled="!selectedActivityId || !canBulkUpdateSelectedActivity || isBulkUpdatingStatus"
+              title="一鍵改為「商品已入庫」"
+              :disabled="isBulkUpdatingStatus"
               @click="openBulkStatusDialog(BULK_STATUS_STOCKED)"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path v-for="path in truckIconPaths" :key="path" :d="path" />
-              </svg>
-              <span>一鍵改為「商品已入庫」</span>
+              <ActionIcon name="stocked" />
             </button>
             <span class="total-pill">{{ totalCount }} 筆</span>
           </div>
@@ -611,49 +767,87 @@ onUnmounted(() => {
           <button
             class="store-pickup-bar__button"
             type="button"
+            :aria-label="selectedStorePickupUrl ? '編輯賣貨便連結' : '設定賣貨便連結'"
+            :title="selectedStorePickupUrl ? '編輯賣貨便連結' : '設定賣貨便連結'"
             :disabled="isSavingStorePickupUrl"
             @click="openStorePickupDialog"
           >
-            {{ selectedStorePickupUrl ? '編輯賣貨便連結' : '設定賣貨便連結' }}
+            <ActionIcon :name="selectedStorePickupUrl ? 'edit' : 'link'" />
           </button>
         </section>
 
         <section class="filter-panel" aria-label="訂單搜尋條件">
-          <div class="filter-bar">
-            <label>
-              <span>搜尋</span>
-              <input
-                v-model.trim="searchKeyword"
-                type="search"
-                placeholder="訂單編號、訂購人、LINE 名稱"
-              />
-            </label>
+          <label class="filter-search">
+            <span>搜尋</span>
+            <input
+              v-model.trim="searchKeyword"
+              type="search"
+              placeholder="訂單編號、訂購人、LINE 名稱"
+            />
+          </label>
 
-            <label>
-              <span>訂單狀態</span>
-              <select v-model="statusFilter">
-                <option
-                  v-for="option in orderStatusOptions"
-                  :key="option.value"
-                  :value="option.value"
-                >
-                  {{ option.label }}
-                </option>
-              </select>
-            </label>
-          </div>
+          <OrderStatusFilter v-model="statusFilter" :orders="keywordFilteredOrders" />
 
           <div class="filter-actions">
             <div class="filter-summary">
               {{ hasFiltersApplied ? `篩選後 ${totalCount} 筆` : '顯示全部訂單' }}
             </div>
+            <ColumnPicker
+              :options="orderColumnOptions"
+              :has-custom="hasCustomOrderColumns"
+              accent="#c48445"
+              label="訂單列表顯示欄位"
+              @toggle="setOrderColumnVisible"
+              @reset="resetOrderColumns"
+            />
+            <AppButton v-if="hasFiltersApplied" pill icon="filterReset" label="清除條件" @click="resetFilters" />
+          </div>
+        </section>
+
+        <!-- 勾選後出現的批次工具列 -->
+        <section
+          v-if="selectedOrderCount > 0"
+          class="selection-toolbar"
+          role="region"
+          aria-label="已勾選訂單的批次操作"
+        >
+          <span class="selection-toolbar__count" aria-live="polite">已選 {{ selectedOrderCount }} 筆</span>
+          <span v-if="isOverSelectionLimit" class="selection-toolbar__warning">
+            一次最多 {{ MAX_BULK_ORDER_COUNT }} 筆，請減少勾選
+          </span>
+          <div class="selection-toolbar__actions">
+            <!-- 超過上限時「改狀態 / 寄確認信」按不了 → 不顯示（上方已有警告文字）；送出中只停用避免閃爍 -->
+            <button
+              v-if="!isOverSelectionLimit"
+              type="button"
+              class="selection-toolbar__button selection-toolbar__button--primary"
+              aria-label="改勾選訂單的狀態"
+              title="改狀態"
+              :disabled="isSelectionBulkSubmitting"
+              @click="openSelectionBulkAction(ORDER_BULK_ACTIONS.STATUS)"
+            >
+              <ActionIcon name="status" />
+            </button>
+            <button
+              v-if="!isOverSelectionLimit && bulkSelectionEmailPlan.orderIds.length > 0"
+              type="button"
+              class="selection-toolbar__button"
+              aria-label="寄確認信給勾選的訂單"
+              title="寄確認信"
+              :disabled="isSelectionBulkSubmitting"
+              @click="openSelectionBulkAction(ORDER_BULK_ACTIONS.EMAIL)"
+            >
+              <ActionIcon name="mail" />
+            </button>
             <button
               type="button"
-              class="ghost-button"
-              :disabled="!hasFiltersApplied"
-              @click="resetFilters"
+              class="selection-toolbar__button selection-toolbar__button--ghost"
+              aria-label="取消選取"
+              title="取消選取"
+              :disabled="isSelectionBulkSubmitting"
+              @click="clearOrderSelection"
             >
-              清除條件
+              <ActionIcon name="close" />
             </button>
           </div>
         </section>
@@ -670,9 +864,21 @@ onUnmounted(() => {
           <table>
             <thead>
               <tr>
+                <th class="col-select">
+                  <input
+                    type="checkbox"
+                    class="row-checkbox"
+                    aria-label="勾選這一頁的訂單"
+                    :checked="pageSelectionState.checked"
+                    :indeterminate="pageSelectionState.indeterminate"
+                    :disabled="isSelectionBulkSubmitting || pagedOrders.length === 0"
+                    @change="togglePageSelection($event.target.checked)"
+                  />
+                </th>
                 <th
-                  v-for="column in orderColumns"
+                  v-for="column in visibleOrderColumns"
                   :key="column.key"
+                  :class="`col-${column.key}`"
                 >
                   <button
                     v-if="column.sortable"
@@ -692,51 +898,45 @@ onUnmounted(() => {
               <tr
                 v-for="order in pagedOrders"
                 :key="order.id"
-                :class="{ 'order-row--highlight': Number(order.id) === Number(highlightedOrderId) }"
+                :class="{
+                  'order-row--highlight': Number(order.id) === Number(highlightedOrderId),
+                  'order-row--selected': isDetailShown && Number(order.id) === Number(selectedOrder?.id),
+                  'order-row--checked': isOrderSelected(order.id),
+                }"
               >
-                <td>{{ formatOrderNumber(order) }}</td>
-                <td>{{ order.subscriberName }}</td>
-                <td>{{ order.memberDisplayName || '—' }}</td>
-                <td>{{ order.subscriberBank }}</td>
-                <td>{{ formatCurrency(order.grandTotal) }}</td>
-                <td>
-                  <span class="status-chip">{{ getOrderStatusLabel(order.orderStatus) }}</span>
+                <td class="col-select">
+                  <input
+                    type="checkbox"
+                    class="row-checkbox"
+                    :aria-label="`勾選訂單 ${formatOrderNumber(order)}`"
+                    :checked="isOrderSelected(order.id)"
+                    :disabled="isSelectionBulkSubmitting"
+                    @change="toggleOrderSelection(order.id)"
+                  />
                 </td>
-                <td>{{ toDisplayDateTime(order.createdAt) }}</td>
-                <td>
-                  <div class="table-actions">
-                    <button
-                      type="button"
-                      class="table-action-button icon-action-button"
-                      aria-label="查看訂單"
-                      title="查看訂單"
-                      @click="openOrderDetail(order.id)"
-                    >
-                      <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-                        <path v-for="path in viewIconPaths" :key="path" :d="path" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      class="table-action-button icon-action-button table-action-button--edit"
-                      aria-label="編輯訂單"
-                      title="編輯訂單"
-                      @click="openEditOrder(order)"
-                    >
-                      <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-                        <path v-for="path in editIconPaths" :key="path" :d="path" />
-                      </svg>
-                    </button>
-                    <button type="button" class="link-button" @click="openOrderDetail(order.id)">
-                      查看
-                    </button>
-                    <button type="button" class="link-button" @click="openEditOrder(order)">
-                      編輯
-                    </button>
-                    <button type="button" class="danger-link-button" @click="openDeleteOrder(order)">
-                      刪除
-                    </button>
-                  </div>
+                <td v-for="column in visibleOrderColumns" :key="column.key" :class="`col-${column.key}`">
+                  <button
+                    v-if="column.key === 'id'"
+                    type="button"
+                    class="order-number-button"
+                    :title="`查看訂單 ${formatOrderNumber(order)}`"
+                    @click="openOrderDetail(order.id)"
+                  >
+                    {{ formatOrderNumber(order) }}
+                  </button>
+                  <template v-else-if="column.key === 'subscriberName'">{{ order.subscriberName }}</template>
+                  <template v-else-if="column.key === 'memberDisplayName'">{{ order.memberDisplayName || '—' }}</template>
+                  <template v-else-if="column.key === 'subscriberBank'">{{ order.subscriberBank }}</template>
+                  <template v-else-if="column.key === 'total'">{{ formatCurrency(order.grandTotal) }}</template>
+                  <OrderStatusChip v-else-if="column.key === 'orderStatus'" :status="order.orderStatus" />
+                  <template v-else-if="column.key === 'createdAt'">{{ toDisplayDateTime(order.createdAt) }}</template>
+                  <RowActionsMenu
+                    v-else-if="column.key === 'actions'"
+                    :items="orderRowMenuItems"
+                    :label="`訂單 ${formatOrderNumber(order)} 的操作`"
+                    accent="#c48445"
+                    @select="handleOrderRowAction(order, $event)"
+                  />
                 </td>
               </tr>
             </tbody>
@@ -744,139 +944,58 @@ onUnmounted(() => {
         </div>
 
         <div class="pager">
-          <button type="button" class="ghost-button" :disabled="page <= 1" @click="goToPreviousPage">
-            上一頁
-          </button>
+          <AppButton
+            pill
+            icon="chevronLeft"
+            label="上一頁"
+            :class="{ 'is-unavailable': page <= 1 }"
+            :disabled="page <= 1"
+            @click="goToPreviousPage"
+          />
           <span>{{ paginationSummary }}</span>
-          <button
-            type="button"
-            class="ghost-button"
+          <AppButton
+            pill
+            icon="chevronRight"
+            label="下一頁"
+            :class="{ 'is-unavailable': totalPages === 0 || page >= totalPages }"
             :disabled="totalPages === 0 || page >= totalPages"
             @click="goToNextPage"
-          >
-            下一頁
-          </button>
+          />
         </div>
 
-        <section v-if="selectedOrder" class="detail-panel">
-          <div class="orders-header">
-            <div>
-              <p class="section-eyebrow">Order #{{ selectedOrder.id }}</p>
-              <h2>{{ formatOrderNumber(selectedOrder) }}</h2>
-            </div>
-            <div class="detail-header-actions">
-              <button
-                type="button"
-                class="table-action-button icon-action-button table-action-button--download"
-                :aria-label="downloadingOrderId === selectedOrder.id ? 'PDF 下載中' : '下載訂單 PDF'"
-                :title="downloadingOrderId === selectedOrder.id ? 'PDF 下載中' : '下載訂單 PDF'"
-                :disabled="downloadingOrderId === selectedOrder.id"
-                @click="downloadOrderPdfFile(selectedOrder.id)"
-              >
-                <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-                  <path v-for="path in downloadIconPaths" :key="path" :d="path" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="table-action-button icon-action-button table-action-button--email"
-                :aria-label="sendingConfirmationOrderId === selectedOrder.id ? '確認信寄送中' : '寄送訂單確認信'"
-                :title="sendingConfirmationOrderId === selectedOrder.id ? '確認信寄送中' : '寄送訂單確認信'"
-                :disabled="isSendingConfirmationEmail"
-                @click="sendConfirmationEmail(selectedOrder.id)"
-              >
-                <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-                  <path v-for="path in mailIconPaths" :key="path" :d="path" />
-                </svg>
-              </button>
-              <!-- 獨立於確認信：只推播 LINE 通知卡片（引導顧客至 Email 查收），不改動訂單狀態 -->
-              <button
-                type="button"
-                class="table-action-button icon-action-button table-action-button--line"
-                :aria-label="getLineNotificationActionLabel(selectedOrder, sendingLineOrderId)"
-                :title="getLineNotificationActionLabel(selectedOrder, sendingLineOrderId)"
-                :disabled="isSendingLineNotification || !selectedOrder.memberLineUserId"
-                @click="sendLineNotification(selectedOrder.id)"
-              >
-                <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-                  <path v-for="path in lineIconPaths" :key="path" :d="path" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <!-- 一列三欄：訂購人 / Email / 帳號後五碼；配送方式 / 收件電話 / 收件地址；訂單狀態 / 付款狀態 / 建立時間 -->
-          <dl class="detail-grid">
-            <div>
-              <dt>訂購人</dt>
-              <dd>{{ selectedOrder.subscriberName || '-' }}</dd>
-            </div>
-            <div>
-              <dt>Email</dt>
-              <dd>{{ selectedOrder.subscriberEmail || '-' }}</dd>
-            </div>
-            <div>
-              <dt>帳號後五碼</dt>
-              <dd>{{ selectedOrder.subscriberBank || '-' }}</dd>
-            </div>
-            <div>
-              <dt>配送方式</dt>
-              <dd>{{ selectedOrder.deliveryType?.name || '-' }}</dd>
-            </div>
-            <div>
-              <dt>收件電話</dt>
-              <dd>{{ selectedOrder.recipientPhone || '-' }}</dd>
-            </div>
-            <div>
-              <dt>收件地址</dt>
-              <dd>{{ selectedOrder.address || '-' }}</dd>
-            </div>
-            <div>
-              <dt>訂單狀態</dt>
-              <dd>{{ getOrderStatusLabel(selectedOrder.orderStatus) }}</dd>
-            </div>
-            <div>
-              <dt>付款狀態</dt>
-              <dd>{{ getPaymentStatusLabel(selectedOrder.paymentStatus) }}</dd>
-            </div>
-            <div>
-              <dt>建立時間</dt>
-              <dd>{{ toDisplayDateTime(selectedOrder.createdAt) }}</dd>
-            </div>
-            <div v-if="selectedOrder.shippingFee > 0" class="detail-grid__wide">
-              <dt>自行補運費</dt>
-              <dd>{{ getShippingPaymentStatusLabel(selectedOrder.shippingPaymentStatus) }}（{{ formatCurrency(selectedOrder.shippingFee) }}）</dd>
-            </div>
-          </dl>
-
-          <div class="detail-items">
-            <div v-for="(item, index) in selectedOrder.items || []" :key="`${item.productId}-${index}`" class="detail-item">
-              <img class="detail-image" :src="item.imageUrl || '/cc-admin-mark.svg'" alt="" />
-              <div>
-                <strong>{{ item.name || `#${item.productId}` }}</strong>
-                <span>{{ item.amount }} x {{ formatCurrency(item.price) }}</span>
-                <small v-if="item.info" class="detail-item-info">
-                  商品備註 / 規格：{{ item.info }}
-                </small>
-              </div>
-              <b>{{ formatCurrency(item.subTotal) }}</b>
-            </div>
-          </div>
-
-          <div v-if="selectedOrder.shippingFee > 0" class="detail-total-breakdown">
-            <span>商品小計 {{ formatCurrency(selectedOrder.total) }}</span>
-            <span>補運費 {{ formatCurrency(selectedOrder.shippingFee) }}</span>
-          </div>
-          <div class="detail-total" aria-label="訂單總額">
-            <span>訂單總額</span>
-            <strong>{{ formatCurrency(selectedOrder.grandTotal) }}</strong>
-          </div>
-        </section>
-
-        <MessageBlock v-else-if="isLoadingDetail" tone="empty">
-          明細載入中
-        </MessageBlock>
       </section>
+
+      <!-- 訂單明細：寬版面排在表格右邊（inline），較窄時從右側滑出。切換模式時重新掛載，焦點 / Esc 行為才會跟著換。 -->
+      <DetailDrawer
+        v-if="isDetailRendered"
+        :key="isDetailInline ? 'inline' : 'drawer'"
+        :class="{ 'order-detail-column': isDetailInline }"
+        :inline="isDetailInline"
+        :title="formatOrderNumber(selectedOrder)"
+        :eyebrow="`ORDER #${selectedOrder.id}`"
+        accent="#c48445"
+        labelled-by-id="order-detail-title"
+        :has-previous="hasPreviousOrder"
+        :has-next="hasNextOrder"
+        :position-label="orderDetailPosition"
+        @close="closeOrderDetail"
+        @previous="showPreviousOrder"
+        @next="showNextOrder"
+      >
+        <OrderDetailPanel
+          :order="selectedOrder"
+          :is-loading="isLoadingDetail"
+          :downloading-order-id="downloadingOrderId"
+          :sending-confirmation-order-id="sendingConfirmationOrderId"
+          :sending-line-order-id="sendingLineOrderId"
+          :is-sending-confirmation-email="isSendingConfirmationEmail"
+          :is-sending-line-notification="isSendingLineNotification"
+          @edit="editFromOrderDetail"
+          @download="downloadOrderPdfFile(selectedOrder.id)"
+          @send-email="sendConfirmationEmail(selectedOrder.id)"
+          @send-line="sendLineNotification(selectedOrder.id)"
+        />
+      </DetailDrawer>
     </div>
 
     <OrderFormDialog
@@ -915,6 +1034,18 @@ onUnmounted(() => {
       :is-submitting="isBulkUpdatingStatus"
       @close="closeBulkStatusDialog"
       @confirm="confirmBulkStatusUpdate"
+    />
+
+    <OrderSelectionBulkDialog
+      v-if="selectionBulkAction"
+      :mode="selectionBulkAction"
+      :selected-count="selectedOrderCount"
+      :actionable-count="selectionDialogCounts.actionable"
+      :skipped-count="selectionDialogCounts.skipped"
+      :is-submitting="isSelectionBulkSubmitting"
+      :progress="selectionEmailProgress"
+      @close="closeSelectionBulkAction"
+      @confirm="confirmSelectionBulkAction"
     />
 
     <ActivityStorePickupUrlDialog

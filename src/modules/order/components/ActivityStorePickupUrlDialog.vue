@@ -68,7 +68,7 @@ const close = () => {
           <h2 id="store-pickup-dialog-title">7-11 賣貨便賣場連結</h2>
           <p class="dialog-subtitle">{{ activityName || '（未命名活動）' }}</p>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" :disabled="isSubmitting" @click="close">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" :disabled="isSubmitting" @click="close" />
       </div>
 
       <form class="store-pickup-form" novalidate @submit.prevent="save">

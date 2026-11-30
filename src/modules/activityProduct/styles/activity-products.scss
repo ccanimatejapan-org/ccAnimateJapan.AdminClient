@@ -80,11 +80,6 @@
   background: #277867;
 }
 
-.product-page-toolbar {
-  display: flex;
-  align-items: center;
-}
-
 .activity-panel-heading {
   position: relative;
   z-index: 1;
@@ -219,20 +214,12 @@
   gap: 8px;
 }
 
-.product-toolbar-icon.product-toolbar-icon--create,
-.product-toolbar-icon.product-toolbar-icon--import,
-.product-toolbar-icon.product-toolbar-icon--download {
-  border-color: #277867;
-  background: #277867;
-  color: #ffffff;
-}
+// 「新增商品」用 AppButton primary，改成商品綠（AppButton 預設是活動紅）
+.product-create-button {
+  --app-button-accent: #277867;
+  --app-button-accent-hover: #1f6154;
 
-.product-toolbar-icon.product-toolbar-icon--create:hover:not(:disabled),
-.product-toolbar-icon.product-toolbar-icon--import:hover:not(:disabled),
-.product-toolbar-icon.product-toolbar-icon--download:hover:not(:disabled) {
-  border-color: #1f6154;
-  background: #1f6154;
-  color: #ffffff;
+  box-shadow: 0 10px 22px rgb(39 120 103 / 18%);
 }
 
 .activity-filter-panel {
@@ -367,16 +354,6 @@
   text-align: center;
 }
 
-.table-button-svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.9;
-}
-
 @media (max-width: 560px) {
   .activity-page-title h1 {
     font-size: 1.45rem;
@@ -397,8 +374,7 @@
 
   .activity-panel-actions {
     width: 100%;
-    align-items: stretch;
-    flex-direction: column;
+    justify-content: flex-start;
   }
 
   .activity-filter-grid {

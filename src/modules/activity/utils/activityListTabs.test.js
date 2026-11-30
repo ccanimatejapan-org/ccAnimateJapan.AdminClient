@@ -6,7 +6,23 @@ import {
   DEFAULT_ACTIVITY_LIST_TAB_KEY,
   getActivityListTabs,
   filterActivitiesByActivityListTab,
+  findActivityListTabKey,
 } from './activityListTabs.js'
+
+test('finds the tab an activity belongs to by id', () => {
+  const activities = [
+    { id: 1, status: 0 },
+    { id: 2, status: 4 },
+    { id: 3, status: 99 },
+  ]
+
+  assert.equal(findActivityListTabKey(activities, 1), ACTIVITY_LIST_TAB_KEYS.upcomingOrInProgress)
+  assert.equal(findActivityListTabKey(activities, '2'), ACTIVITY_LIST_TAB_KEYS.ended)
+  assert.equal(findActivityListTabKey(activities, 3), null)
+  assert.equal(findActivityListTabKey(activities, 404), null)
+  assert.equal(findActivityListTabKey(activities, ''), null)
+  assert.equal(findActivityListTabKey(null, 1), null)
+})
 
 test('has stable tab keys and a default key', () => {
   assert.deepEqual(ACTIVITY_LIST_TAB_KEYS, {

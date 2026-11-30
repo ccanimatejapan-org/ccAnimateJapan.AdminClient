@@ -1,0 +1,109 @@
+// 首頁的白底卡片（需要處理的活動、即將到貨的訂單、兩週內的訂單共用）。中性色沿用 DefaultLayout 的綠灰系。
+// 每張卡片和上方數字卡一樣用代表色區分：上緣色條＋淡色標題列＋標題前的色塊。
+// 需要處理的活動＝活動紅、即將到貨的訂單＝庫存綠、兩週內的訂單＝訂單橘。
+
+.dash-card {
+  --card-accent: #7f9a90;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border: 1px solid #d6dfd9;
+  border-top: 3px solid var(--card-accent);
+  border-radius: 12px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.dash-card--activity {
+  --card-accent: #b84d55;
+}
+
+.dash-card--arrival {
+  --card-accent: #277867;
+}
+
+.dash-card--orders {
+  --card-accent: #c48445;
+}
+
+.dash-card__head {
+  display: flex;
+  min-height: 52px;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--card-accent) 22%, #e4ebe7);
+  background: color-mix(in srgb, var(--card-accent) 7%, #ffffff);
+  padding: 0 18px;
+}
+
+.dash-card__head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #33433c;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.dash-card__head h2::before {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--card-accent);
+  content: '';
+}
+
+.dash-card__note {
+  color: #7a8781;
+  font-size: 0.82rem;
+}
+
+.dash-card__more {
+  margin-left: auto;
+  color: #6b7871;
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dash-card__more:hover {
+  color: #13201c;
+  text-decoration: underline;
+}
+
+.dash-card__more:focus-visible {
+  outline: 2px solid #277867;
+  outline-offset: 2px;
+}
+
+.dash-card__empty {
+  margin: 0;
+  color: #7a8781;
+  font-size: 0.9rem;
+  padding: 22px 18px;
+}
+
+.dash-card__empty--error {
+  color: #b23b2a;
+  font-weight: 700;
+}
+
+// 卡片的清單區：寬螢幕吃滿卡片剩下的高度、在卡片內捲動（首頁整頁不捲動）；
+// 窄螢幕（≤ 1100px，兩欄改上下排）整頁可捲，清單改成限制最高高度。
+.dash-card__scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 1100px) {
+  .dash-card__scroll {
+    max-height: 480px;
+  }
+}

@@ -3,9 +3,14 @@ import { onMounted, ref } from 'vue'
 import CustomSelect from '@/shared/components/CustomSelect.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
 import AppButton from '@/shared/components/AppButton.vue'
+import ActionIcon from '@/shared/components/ActionIcon.vue'
+import { NAV_ICON_PATHS } from '@/shared/constants/navigation'
 import WishPoolDecisionConfirmDialog from '@/modules/wishPool/components/WishPoolDecisionConfirmDialog.vue'
 import WishPoolTable from '@/modules/wishPool/components/WishPoolTable.vue'
+import ColumnPicker from '@/shared/components/ColumnPicker.vue'
 import { useWishPools } from '@/modules/wishPool/composables/useWishPools'
+import { createWishPoolTableColumns } from '@/modules/wishPool/utils/wishPoolTableColumns'
+import { useColumnPreferences } from '@/shared/composables/useColumnPreferences'
 import { useConfirmDialog } from '@/shared/composables/useConfirmDialog'
 import { formatDateTime } from '@/shared/utils/format'
 import { getWishPoolTabCount } from '@/modules/wishPool/utils/wishPoolDecisions'
@@ -48,9 +53,14 @@ const requestDecisionUpdate = async (item, decision) => {
   await updateDecision(item, decision)
 }
 
-const starIconPaths = [
-  'M12 3l2.2 6.4H21l-5.4 3.9 2.1 6.4L12 16.2 6.3 19.7l2.1-6.4L3 9.4h6.8L12 3Z',
-]
+// 「欄位」選單自選的顯示欄位（記在瀏覽器）；排序在 WishPoolTable 內用預設欄位定義
+const {
+  columns: displayedWishPoolColumns,
+  columnOptions: wishPoolColumnOptions,
+  hasCustomColumns: hasCustomWishPoolColumns,
+  setColumnVisible: setWishPoolColumnVisible,
+  resetColumns: resetWishPoolColumns,
+} = useColumnPreferences('cc-admin:columns:wish-pool', createWishPoolTableColumns())
 
 onMounted(loadWishPools)
 </script>
@@ -61,7 +71,7 @@ onMounted(loadWishPools)
       <div class="wish-pool-hero__title">
         <span class="wish-pool-hero__icon" aria-hidden="true">
           <svg viewBox="0 0 24 24">
-            <path v-for="p in starIconPaths" :key="p" :d="p" />
+            <path v-for="p in NAV_ICON_PATHS.star" :key="p" :d="p" />
           </svg>
         </span>
         <div>
@@ -80,6 +90,14 @@ onMounted(loadWishPools)
           <h2>許願列表</h2>
           <span class="total-pill">{{ counts.all || 0 }} 筆</span>
         </div>
+        <ColumnPicker
+          :options="wishPoolColumnOptions"
+          :has-custom="hasCustomWishPoolColumns"
+          accent="#2f6f8f"
+          label="許願列表顯示欄位"
+          @toggle="setWishPoolColumnVisible"
+          @reset="resetWishPoolColumns"
+        />
       </div>
 
       <form class="wish-pool-filter-panel" @submit.prevent="search">
@@ -93,7 +111,9 @@ onMounted(loadWishPools)
               placeholder="活動名稱或作品名稱"
             />
           </label>
-          <button class="wp-search-button" type="submit">查詢</button>
+          <button class="wp-search-button" type="submit" aria-label="查詢" title="查詢">
+            <ActionIcon name="search" />
+          </button>
         </div>
       </form>
 
@@ -115,6 +135,7 @@ onMounted(loadWishPools)
 
       <WishPoolTable
         :items="items"
+        :columns="displayedWishPoolColumns"
         :is-loading="isLoading"
         :updating-id="updatingId"
         :format-date-time="formatDateTime"
@@ -142,9 +163,23 @@ onMounted(loadWishPools)
               </button>
             </CustomSelect>
           </div>
-          <AppButton pill :disabled="currentPage <= 1 || isLoading" @click="goToPage(currentPage - 1)">上一頁</AppButton>
+          <AppButton
+            pill
+            icon="chevronLeft"
+            label="上一頁"
+            :class="{ 'is-unavailable': currentPage <= 1 }"
+            :disabled="currentPage <= 1 || isLoading"
+            @click="goToPage(currentPage - 1)"
+          />
           <span class="wish-pool-page-indicator">{{ currentPage }} / {{ Math.max(1, totalPages) }}</span>
-          <AppButton pill :disabled="currentPage >= totalPages || isLoading" @click="goToPage(currentPage + 1)">下一頁</AppButton>
+          <AppButton
+            pill
+            icon="chevronRight"
+            label="下一頁"
+            :class="{ 'is-unavailable': currentPage >= totalPages }"
+            :disabled="currentPage >= totalPages || isLoading"
+            @click="goToPage(currentPage + 1)"
+          />
         </div>
       </div>
     </section>

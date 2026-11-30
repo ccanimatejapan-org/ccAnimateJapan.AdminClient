@@ -23,22 +23,24 @@
 src/
 ├─ app/                 # 啟動：main.js、App.vue、pinia.js
 ├─ router/index.js      # 組裝各模組 routes + 全域登入守衛（含 JWT 過期檢查、legacy #/ 與 /activity 導頁）
-├─ layouts/             # DefaultLayout.vue（頁首/登出/包住 router-view；登入後掛載登入過期監聽）
+├─ layouts/             # DefaultLayout.vue（左側選單 + 頁首/搜尋/登出/包住 router-view；登入後掛載登入過期監聽、待辦彙總輪詢、Ctrl K 全域搜尋）
+│                       #   AppSidebar.vue（左側選單，資料來自 shared/constants/navigation.js）
 ├─ assets/              # 隨程式碼打包的靜態資源：logo/brand-logo.jpg（瀏覽器分頁 favicon，見下方「靜態資源」）
 ├─ styles/              # 全域 SCSS：variables.scss(tokens)、reset.scss、index.scss
 ├─ shared/              # 平台層（不依賴 modules/）
 │  ├─ api/              # httpClient.js(axios)、apiResponse.js
-│  ├─ components/       # 全站共用 UI（AppButton、FormField、PageShell、CustomSelect、ProductTable…）
-│  ├─ composables/      # useTableSort、useTablePagination、useNoteDialog、useDialogScrollLock、
+│  ├─ components/       # 全站共用 UI（AppButton、FormField、PageShell、CustomSelect、ProductTable、
+│  │                    #   DetailDrawer、ProductDetailDrawer、RowActionsMenu、AppBreadcrumbs、ColumnPicker、ActionIcon…）
+│  ├─ composables/      # useTableSort、useTablePagination、useDetailDrawer、useDialogScrollLock、
 │  │                    #   useConfirmDialog、useImageUpload、useMultiImageUpload、useLeaveGuard、
-│  │                    #   useSessionExpiryWatcher
+│  │                    #   useSessionExpiryWatcher、useColumnPreferences、useElementWidth（ResizeObserver 量元素寬度）
 │  ├─ stores/           # uiStore(Pinia,loading)、authStore(Pinia)、authSession.js(token helper，含 JWT 過期判斷)
-│  ├─ utils/            # format、html、tableSort、validation、formData、download、clipboard、queryString、
-│  │                    #   sessionWatcher
-│  └─ constants/        # routes.js（ROUTE_NAMES）、imageTypes.js（上傳圖片允許的格式，各圖片選擇器共用）、productLimits.js（商品 / 庫存手動輸入數值的上限，鏡像後端 `ProductValueLimits`）
+│  ├─ utils/            # format、html、tableSort、tableColumns、detailNavigation、validation、formData、download、
+│  │                    #   clipboard、queryString、sessionWatcher、preferences（介面偏好存 localStorage，存取失敗回預設值；含 JSON 版 readJsonPreference / writeJsonPreference / removePreference）
+│  └─ constants/        # routes.js（ROUTE_NAMES）、navigation.js（左側選單分組；登入頁品牌圖塊也用它的圖示與模組色）、imageTypes.js（上傳圖片允許的格式，各圖片選擇器共用）、productLimits.js（商品 / 庫存手動輸入數值的上限，鏡像後端 `ProductValueLimits`）、actionIcons.js（只放圖示的動作按鈕用的圖示路徑，搭配 `components/ActionIcon.vue`）
 └─ modules/             # 功能模組
    ├─ dashboard/  auth/  activity/  activityProduct/
-   └─ animateType/  inventory/  order/  report/  wishPool/  customer/
+   └─ animateType/  inventory/  order/  report/  wishPool/  customer/  search/
 ```
 
 每個模組內部結構（依需要）：
@@ -97,7 +99,9 @@ XxxPage.vue (orchestration)
   - `inventory → activityProduct`：api（`activityProductApi`）與 utils（`productMapper`、`productFilters`、`productPricing`、`productTableColumns`）；`inventory` 目前沒有 import `order`。
   - `order → activity`：utils（`activityMapper`，含活動狀態 `ActivityEnum`）。
   - `report → activity`（utils：`activityMapper`）與 `report → order`（utils：`orderStatuses`）。
-  - `customer → order`（utils：`orderStatuses`，訂單狀態標籤）、`dashboard → order`（`stores/newOrdersStore`）、`activityProduct → activity`（`activityApi`）、`activity → animateType`（`animateTypeApi`）。
+  - `customer → order`（components：`OrderStatusChip`，訂單狀態標籤）、`dashboard → order`（components：`OrderStatusChip`；utils：`orderDisplay`，首頁兩週內的訂單）與 `dashboard → activity`（utils：`activityMapper`，待辦活動的預購 / 現貨與活動狀態文字）、`activityProduct → activity`（`activityApi`）、`activity → animateType`（`animateTypeApi`）。
+  - `search → order`（api：`listOrders`；utils：`orderDisplay`、`orderStatuses`）與 `search → customer`（api：`listCustomers`；utils：`customerFilters`）：Ctrl K 全域搜尋同時查訂單與顧客。
+  - `layouts/DefaultLayout.vue → order`（`stores/newOrdersStore`，未處理訂單輪詢與選單徽章）、`→ dashboard`（`stores/dashboardSummaryStore`，庫存 / 許願池徽章）、`→ search`（`components/GlobalSearchDialog`、`utils/globalSearch`）；layout 不屬於 `shared/`，可以 import 模組。
   新增此類相依前先想清楚方向，避免循環；上面清單與實際不符時請一併更新。
 
 ## 新增功能放哪裡
@@ -113,7 +117,62 @@ XxxPage.vue (orchestration)
 - route name：`ROUTE_NAMES.XXX`。
 
 ## 既有模組
-`dashboard`（功能入口）、`auth`（登入）、`activity`（活動）、`activityProduct`（活動商品）、`animateType`（作品/動漫種類）、`inventory`（庫存）、`order`（訂單）、`customer`（顧客）、`report`（報表分析）、`wishPool`（許願池）。
+`dashboard`（今日待辦）、`auth`（登入；左側淺色品牌面板＝方眼點底 + 錯落的圖塊（標誌 + `shared/constants/navigation` 的 `MODULE_NAV_ITEMS` 各模組圖示與代表色，跟側欄同一份）+ 系統名稱，不放說明文字；窄螢幕只剩標誌頂列）、`activity`（活動）、`activityProduct`（活動商品）、`animateType`（作品/動漫種類）、`inventory`（庫存）、`order`（訂單）、`customer`（顧客）、`report`（報表分析）、`wishPool`（許願池）、`search`（Ctrl K 全域搜尋，沒有自己的頁面）。
+
+## 功能備註：左側選單
+
+- **單一來源**：功能入口（名稱、路徑、圖示、代表色、分組）集中在 `src/shared/constants/navigation.js` 的 `NAV_GROUPS`。左側選單 `layouts/AppSidebar.vue` 依分組顯示（今日待辦／商品／銷售／分析與設定），登入頁品牌面板的圖塊用 `MODULE_NAV_ITEMS`（排除今日待辦本身）的圖示與代表色。首頁不再放功能入口卡片（功能都從選單進）。新增功能入口只改這個檔，`path` 要與模組 `routes.js` 一致（`navigation.test.js` 檢查 key / path 不重複、圖示存在）。
+- **`label` vs `title`**：`label` 是選單上的短名稱（例如「訂單」），`title` 是完整功能名稱（例如「訂單管理」；原本給首頁卡片用，目前沒有畫面使用）。
+- **目前頁面標示**：`isNavItemActive(item, path)` 比對路徑本身與子路徑，所以 `/activities/42/products` 會標示「活動與商品」。
+- **外觀**：側欄是淺色（白底 + 右側細分隔線，跟白色頁首連成 L 形外框）。每個入口的圖示放在該模組代表色（`accent`）的淡色小圖塊裡，目前頁面整列淡染模組色、圖塊變實色——跟登入頁品牌圖塊同一套語彙。頁首（`DefaultLayout`）沿用同一套：10px 圓角搜尋框、登入者是頭像圖塊（名稱第一個字）+ 名稱、登出是無框按鈕（hover 淡灰底，同側欄「收合選單」）。頁首不放新訂單鈴鐺：未處理數看側欄訂單徽章，清單在首頁「兩週內的訂單」（未處理排最前面）。
+- **徽章**：項目以 `badge` 指定來源鍵（`NAV_BADGES`：訂單 `newOrders`、庫存 `outOfStock`、許願池 `pendingWishes`），`DefaultLayout` 把數字對應進 `badgeCounts` 傳給選單：訂單用 `newOrdersStore.count`；庫存缺貨數與許願池待處理數用 `dashboardSummaryStore`（見「功能備註：首頁今日待辦」）。兩個 store 都由 `DefaultLayout` 掛載時開始輪詢、卸載時停止。選單只讀 store，不另外打 API。螢幕報讀文字用 `getNavBadgeAriaLabel`（單位在 `NAV_BADGE_UNITS`：「筆未處理」「項缺貨」「筆待處理」）。
+- **收合與窄螢幕**：寬螢幕可收合成只剩圖示（224px → 68px），偏好以 `cc-admin.sidebar-collapsed` 存 localStorage（`shared/utils/preferences.js`，無痕或被封鎖時回預設值、不丟錯）。≤ 860px 時側欄改為從左滑出的抽屜，由頁首漢堡鈕開啟，點背景、按 Esc 或換頁就關閉；此時收合設定不套用。
+
+## 功能備註：精簡表格與詳細資料抽屜
+
+目的是讓一般筆電寬度不用左右捲動：表格只留判斷與操作需要的欄位，其餘欄位點**名稱**後在右側抽屜看。
+
+- **欄位定義保留全部欄位**：收起來的欄位在欄位定義加 `hidden: true`，表格元件用 `shared/utils/tableColumns.getVisibleColumns` 過濾後才畫表頭與儲存格（儲存格依 `column.key` 輸出，不是依位置）。隱藏欄位仍留在定義裡，因為 `useTableSort` 的預設排序要用（活動 `activityPeriod`、商品 `updatedAt`）。
+  - 活動（`activity/utils/activityTableColumns.js`）：顯示 名稱（含縮圖）/ 狀態 / 預購 / 活動期間 / 操作；地址、運費模式、開團狀態、類型、動漫、官方出貨期間、備註收進 `ActivityDetailDrawer`。
+  - 商品（`activityProduct/utils/productTableColumns.js`，活動商品頁與庫存管理共用 `shared/components/ProductTable.vue`）：顯示 名稱（含縮圖與圖片張數）/ 售價 / 庫存（庫存管理多一欄訂購數量）/ 庫存狀態 / 操作；商品類型、台幣 / 日幣成本與匯率、活動模式、備註、更新時間與全部圖片收進 `shared/components/ProductDetailDrawer.vue`。
+  - 訂單（`order/utils/orderColumns.js`）：顯示 訂單編號 / 訂購人 / 金額 / 訂單狀態 / 建立時間 / 操作；LINE 名稱、帳號後五碼收起來，改在訂單明細看（寬螢幕排在表格右邊、較窄時從右側滑出，見「功能備註：訂單管理頁」）。點訂單編號開明細，正在看的那列會標底色。
+  - 顧客（`customer/utils/customerTableColumns.js`）：Email、電話收起來，點顧客名稱開原本的顧客詳情視窗。
+  - 許願池（`wishPool/utils/wishPoolTableColumns.js`）：顯示 許願商品（縮圖 + 作品 + 活動名稱）/ 支持數 / 開團決定 / 建立時間 / 操作；編號、商品圖片、商品連結收進 `wishPool/components/WishPoolDetailDrawer.vue`（藍色 `#2f6f8f`）。抽屜由 `WishPoolTable` 自己管理（`useDetailDrawer(sortedItems)` + `useDialogScrollLock`），表格與抽屜都能改開團決定。
+  - 原本的「備註預覽 + 備註彈窗」（`ActivityNoteDialog` / `useNoteDialog`）已移除，備註改在抽屜內顯示（`sanitizeHtml`）。
+- **列操作選單** `shared/components/RowActionsMenu.vue`（訂單、顧客）：每列一個「⋯」按鈕，`items = [{ key, label, danger?, disabled? }]`，選了就 `select(key)`。危險動作（刪除 / 停用）一律放**最後**、紅字、上方分隔線。選單 teleport 到 body 用 fixed 定位（不被表格的 `overflow` 裁掉，下方放不下就往上開）；捲動、縮放視窗、點外面、Tab 都會關閉；方向鍵 / Home / End 移動，Esc 關閉並把焦點還給「⋯」。元件是多個根節點，不要從外面傳 class。
+- **麵包屑** `shared/components/AppBreadcrumbs.vue`：`items = [{ label, to? }]`，最後一項是目前頁面。活動商品頁用它取代原本的 `router.back()` 返回鍵（首頁 / 活動與商品 / 活動名稱・商品管理），直接開網址或從別處進來也回得到正確的上一層。
+- **按鈕一律只放圖示、同一動作同一個圖示**：
+  - 圖示路徑只有一份：`shared/constants/actionIcons.js`（`ACTION_ICON_PATHS`：edit / plus / trash / copy / link / check / close / ban / products / stockIn / stockOut / history / download / upload / mail / line / status / preorderDone / stocked / search / filterReset / columns / chevronLeft / chevronRight / menu / bell / logout），用 `shared/components/ActionIcon.vue` 畫。頁面標題的大圖示用 `navigation.js` 的 `NAV_ICON_PATHS`（與左側選單同一個圖），不要在頁面另外寫 path。`actionIcons.test.js` 會掃所有 `.vue`，用到不存在的圖示名稱會失敗。
+  - 工具列 / 頁首 / 分頁 / 清除條件：`AppButton` 帶 `icon` + `label`（不放 slot 文字）→ 變成方形圖示鈕，`label` 自動當 `title` 與 `aria-label`。primary 顏色可用 `--app-button-accent` / `--app-button-accent-hover` 改模組色（預設活動紅）。
+  - 表格列上的按鈕：`shared/components/IconActionButton.vue`（`icon`、`label` 必填，`primary`、`accent` 模組色）。`label` 要寫清楚是哪一筆（例如「編輯活動：名稱」）。
+  - 對話框右上關閉：`IconButton` 不放內容就是 close 圖示，`aria-label` 同時當 `title`。
+  - 「欄位」按鈕（`ColumnPicker`）只剩圖示。
+  - **保留文字的按鈕**：對話框底部的確認 / 取消、分頁籤、篩選 chip、下拉選項、「⋯」選單項目、排序表頭、可點的名稱、登入、報表期間快選、批次匯入視窗內部、頁首搜尋框（它長得像輸入框）。
+  - **按不了就不顯示**：清除條件只在有條件時出現（`v-if`）；上一頁 / 下一頁在頭尾時加 `is-unavailable`（`visibility: hidden` 保留位置、仍 `disabled`）；訂單「一鍵改為…」只在活動已結束時出現；勾選工具列在超過上限時不出現「改狀態 / 寄確認信」，沒有能寄的訂單時不出現「寄確認信」；訂單表單的「新增商品 / 刪除商品」在商品鎖定時不出現；許願池列上已經是該決定的那顆不出現。送出中只停用、不拿掉。
+- **抽屜外框** `shared/components/DetailDrawer.vue`：右側滑出、`accent` 套模組色（活動紅、商品 / 庫存綠、訂單橘）、開啟時焦點在關閉鈕、Tab 只在抽屜內循環、Esc 或點背景關閉、關閉後焦點回到原本點的名稱（焦點已經被移到別處時不搶回來）。操作按鈕放 `actions` slot，套 `.drawer-action` / `.drawer-action--primary`，**只放圖示**（`shared/components/ActionIcon.vue`，圖示路徑在 `shared/constants/actionIcons.js`），名稱放在按鈕的 `title`（滑過提示）與 `aria-label`。**按不了的按鈕不顯示**：動作按鈕用 `v-if` 拿掉（例如許願池已經是「已開團」就不出現「設為已開團」；送出中的暫時狀態只停用、不拿掉，避免按下後整排按鈕閃一下），上一筆 / 下一筆在第一筆 / 最後一筆時藏起來（`visibility: hidden` 保留位置、仍 `disabled`），只有一筆時整組不出現。
+  - `inline` 模式（目前只有訂單頁寬螢幕使用）：不蓋住頁面、直接排在版面裡當側欄，不鎖焦點、不搶焦點、沒有背景遮罩；Esc 只在焦點位於側欄內時關閉（避免同時開著的表單視窗按 Esc 連側欄一起關）。模式不能在開著時切換，要切換請用 `key` 重新掛載。
+- **狀態** `shared/composables/useDetailDrawer(itemsRef)`：只記住選取的 id，資料每次從目前清單找（重新載入後抽屜顯示新資料；該筆被篩掉或刪除時抽屜自動關閉）。上一筆 / 下一筆走傳進來的清單順序（`shared/utils/detailNavigation.js`）：活動頁是目前分頁籤排序後的清單、活動商品頁是篩選 + 排序後的完整清單（可跨表格分頁）、庫存管理是畫面順序（活動分組 → 組內排序，收合的分組也走得到）。
+- **抽屜按鈕先關抽屜再做事**（編輯、複製、進貨 / 出貨 / 明細…），避免抽屜和表單視窗疊在一起。頁面把 `isDetailOpen` 併入 `useDialogScrollLock` 的條件。
+- 抽屜顯示的是表格已有的資料，不另外打 API（訂單明細例外：要取 `GET /api/orders/{id}` 才有商品與收件資料）。
+
+## 功能備註：表格「欄位」自選
+
+活動、活動商品、庫存管理、訂單、顧客、許願池的列表上方都有「欄位」按鈕，讓管理員自己勾選要顯示的欄位，設定記在瀏覽器（每個列表各自記）。
+
+- **欄位定義**：`hidden: true` 是預設收起；`locked: true` 是一定要顯示、不出現在選單裡的欄位（訂單 `id`、顧客 / 活動 / 商品 `name`，以及許願池 `animateTypeName`、`productImageUrl`——圖片網址顯示成文字沒有意義）。`actions` 欄一律不能關。沒有專屬儲存格樣式的欄位（例如預設收起、被使用者打開的備註、成本、更新時間）由表格的最後一個 `v-else` 用 `shared/utils/tableColumns.getColumnCellText(column, item)` 顯示成單行文字（`getDisplay` 優先，否則 `getValue`；空值顯示「—」；過長用全域 `.table-text-cell` 截斷、滑過看全文）。所以要讓欄位打開時好看，在欄位定義補 `getDisplay`（例如商品 `costTwd` 顯示 `NT$ x`、`updatedAt` 走 `formatDateTime`、活動 `officialShippingPeriod`、許願池 `id` 顯示 `#id`）。
+- **純函式** `shared/utils/tableColumns.js`：`isColumnToggleable` / `getToggleableColumns`、`applyColumnVisibility(columns, overrides)`（`overrides = { [key]: true 顯示 / false 隱藏 }`，只影響可開關的欄位，回傳新物件不改原定義）、`normalizeColumnOverrides`（只留和預設不同、而且還存在的欄位，欄位改名或刪除後舊設定自動被清掉）。
+- **狀態** `shared/composables/useColumnPreferences(storageKey, columns)` → `{ columns, columnOptions, hasCustomColumns, setColumnVisible, resetColumns }`。存的是整理過的 overrides（`shared/utils/preferences.js` 的 `readJsonPreference` / `writeJsonPreference`；沒有自訂時 `removePreference` 把 key 刪掉）。localStorage key：`cc-admin:columns:activities`、`cc-admin:columns:activity-products`、`cc-admin:columns:inventory`、`cc-admin:columns:orders`、`cc-admin:columns:customers`、`cc-admin:columns:wish-pool`。
+- **按鈕** `shared/components/ColumnPicker.vue`：只有圖示（三欄格子），`options`（`columnOptions`）、`hasCustom`、`accent`（模組色）、`label`（無障礙名稱，也是滑過提示）；勾選發出 `toggle(key, checked)`，「恢復預設」發出 `reset`。有自訂時按鈕變模組色並帶一個小圓點。面板 teleport 到 body、fixed 定位（和 `RowActionsMenu` 同做法）：點外面、捲動頁面、縮放視窗、Tab 離開都會關閉，Esc 關閉並把焦點還給按鈕。
+- **排序仍用原本的欄位定義**：頁面把套用後的 `columns` 傳給表格（`ProductTable` / `ActivityTable` / `CustomerTable` / `WishPoolTable` 的 `columns` prop；訂單頁直接在頁面用），表格內 `useTableSort` 照樣拿預設欄位定義，所以隱藏欄位當預設排序依據不受影響。
+- 收起來的欄位仍可在點名稱開啟的詳細資料（抽屜 / 訂單明細 / 顧客詳情）看到，選單裡有這句提示。
+
+## 功能備註：活動功能頁籤與 `activityId` 網址參數
+
+- **活動商品頁的頁籤** `activityProduct/components/ActivitySectionTabs.vue`（麵包屑下方）：活動資訊 / 商品（目前頁，附商品數）/ 訂單 / 庫存，都是 `RouterLink`，從某個活動直接跳到其他功能的同一個活動。
+- 這些頁面都認得網址的 `?activityId=`：
+  - **活動列表**（`ActivityListPage`）：活動載入完後打開該活動的詳細資料抽屜。活動被目前的搜尋條件篩掉時先清除搜尋；再用 `activity/utils/activityListTabs.js` 的 `findActivityListTabKey` 切到它所在的狀態分頁。找不到（例如已刪除）顯示「找不到活動 #id（可能已刪除）。」。處理完把 `activityId` 從網址移除（`router.replace`），之後換分頁、關抽屜不會又被打開；已經在頁面上時網址再帶 `activityId` 也會處理（watch）。
+  - **訂單管理**（`OrderListPage`）：選取該活動，必要時先切到它所在的流程分頁（見「功能備註：訂單管理頁」的流程分頁籤）。
+  - **庫存管理**（`InventoryPage`）：只顯示該活動的商品（`inventory/utils/inventoryProductGroups.js` 的 `filterInventoryProductsByActivity`，在 `useInventoryProducts` 的其他篩選之前套用）。篩選列最上方顯示「只顯示活動：活動名稱 ✕」，按 ✕ 或「清除篩選」會把 `activityId` 從網址拿掉、回到全部活動。資料載入完時用 `pickInventoryModeWithProducts` 選模式：目前模式（現貨 / 預購）沒有這個活動的商品、另一個有，就切過去；之後重新載入（例如進貨完）只在目前模式空掉時才切換。
 
 ## 功能備註：運費模式 / 補運費 / 訂單總額
 
@@ -143,22 +202,51 @@ XxxPage.vue (orchestration)
 
 - 左側活動列表只列活動（名稱、類型、狀態、未處理筆數徽章），**不再有「可訂購商品」摘要區塊**。頁面載入與切換活動時**不再取商品清單**：`products`（`/api/orders/activities/{id}/products`）只給「編輯訂單」視窗的商品下拉選單使用，改由 `useOrderForm.openEditOrder` 在打開視窗時才呼叫 `useOrders.loadProducts()`（與訂單明細同時發出，視窗顯示時已備妥）。
 - **活動分頁（尚未結單 / 已結單 / 預購已完成 / 商品已入庫 / 已完成）由後端依「該活動所有非取消訂單的最低訂單狀態」歸類**（見後端 `OrderActivityTab`），所以訂單狀態一改，活動可能就要換分頁。
-- **狀態變更後立即重整**：編輯訂單儲存、批次改狀態（`一鍵改為…`）、刪除訂單、寄送確認信（後端會把狀態改成「已寄送訂單確認信」，且先改狀態再寄信，所以成功或失敗都重整）完成後，頁面呼叫 `refreshOrderPage`：`useOrders.refreshAfterOrderChange()`（重新取得活動列表、目前活動的訂單、開著的訂單明細）加上 `newOrdersStore.refresh()`（頁首鈴鐺與活動徽章的未處理數）。重整會**停留在目前分頁 / 活動 / 搜尋條件 / 頁碼**（活動列表以 `preserveSelection` 載入，純函式 `utils/orderActivitySelection.js`）；只有目前活動已不屬於這個分頁（例如批次改成「預購已完成」後移到下一個分頁）時，才退回列表第一個活動並回到第 1 頁。
+- **狀態變更後立即重整**：編輯訂單儲存、批次改狀態（`一鍵改為…`、勾選後的「改狀態」）、刪除訂單、寄送確認信（單筆或勾選批次；後端會把狀態改成「已寄送訂單確認信」，且先改狀態再寄信，所以成功或失敗都重整）完成後，頁面呼叫 `refreshOrderPage`：`useOrders.refreshAfterOrderChange()`（重新取得活動列表、目前活動的訂單、開著的訂單明細）加上 `newOrdersStore.refresh()`（側欄徽章與活動徽章；首頁卡片由 `dashboardSummaryStore` 在換頁時更新）。重整會**停留在目前分頁 / 活動 / 搜尋條件 / 頁碼**（活動列表以 `preserveSelection` 載入，純函式 `utils/orderActivitySelection.js`）；只有目前活動已不屬於這個分頁（例如批次改成「預購已完成」後移到下一個分頁）時，才退回列表第一個活動並回到第 1 頁。
 - **訂單編號顯示**：訂單管理頁的**列表第一欄（欄位名稱「訂單編號」）、右側明細標題、刪除確認視窗**顯示顧客看到的訂單編號（`orderNo`，如 `CJ202610230003`），沒有編號的訂單（後台自建、較早的）退回內部 id（`#265`），統一走 `utils/orderDisplay.js` 的 `formatOrderNumber`。該欄排序仍用內部 id。列表 API（`OrderResponse`）與明細 API 都帶 `orderNo`。
   - **刻意保留內部 id 的地方**：明細標題上方的小字 `ORDER #id`（讓管理員仍看得到內部 id；有 `orderNo` 的訂單會同時看到兩種號碼，這是刻意的）。
   - **目前仍顯示內部 id 的地方**：寄確認信與發送 LINE 通知成功後的狀態訊息（`useOrderRowActions.js`，`訂單 #id 確認信已寄送…`／`訂單 #id LINE 通知已發送…`，尚未改用 `formatOrderNumber`）；顧客管理的顧客詳情（`CustomerDetailDialog.vue`）與庫存進貨視窗（`ProductStockTransactionDialog.vue`）的訂單清單——後兩者是因為後端 `CustomerOrderResponse` 與庫存用的 `ShippableOrderResponse` 沒有 `orderNo` 欄位，前端沒有資料可顯示；要改需先讓後端回傳。
-- **搜尋框**（列表上方「搜尋」欄）：關鍵字可以是**訂單編號、訂購人、LINE 名稱**的任一段文字，規則集中在純函式 `utils/orderSearch.js` 的 `matchesOrderKeyword`（由 `useOrders` 的 `filteredOrders` 呼叫）：全形轉半形並忽略大小寫；以空白分隔的每個詞都要在三個欄位的任一個出現，順序不拘（`chen amy` 找得到 `Amy Chen`）；訂單編號比對的是列表第一欄實際顯示的值（沒有 `orderNo` 的舊訂單用 `#id` 搜尋，有編號的訂單則搜不到 `#id`）。這是**前端篩選**：頁面已載入目前活動的全部訂單（`listAllOrdersByActivity`），搜尋不打 API；後端列表端點的 `subscriberName` 查詢參數目前沒有被這個頁面使用，所以改搜尋規則不需要動後端。
-- **發送 LINE 通知**：明細標題右側 `.detail-header-actions` 在「下載 PDF」「寄送確認信」旁有獨立的 LINE 綠色 icon 按鈕（`.table-action-button--line`，樣式在 `styles/order-list.scss`），呼叫 `orderApi.sendOrderLineNotification` → `POST /api/orders/{id}/send-line-notification`，由後端以 LINE Messaging API 推播 Flex 卡片。**卡片內容依訂單狀態而定**（後端決定，前端只改按鈕文字）：狀態 `< 6` 送「訂單確認」卡片（引導顧客至 Email 查收確認信與匯款資訊）；狀態 `>= 6`（`6` 已聯絡顧客出貨事項、`7` 訂單已完成）送「到貨／出貨通知」卡片，配送方式為 7-11 賣貨便時卡片附上活動的賣貨便賣場按鈕（見下方「7-11 賣貨便賣場連結」）。另外，**訂單狀態轉為 `6` 已聯絡顧客出貨事項時，後端會自動發送一次到貨／出貨通知**，手動按鈕用於補發。邏輯在 `useOrderRowActions.js` 的 `sendLineNotification`（`sendingLineOrderId` / `isSendingLineNotification` 防重複點擊）：成功顯示「訂單 #id LINE 通知已發送至 {recipient}。」（`recipient` 為會員 LINE 顯示名稱或 LINE userId），失敗顯示後端訊息。**與寄確認信互相獨立**：後端不改訂單狀態，所以發送後**不重整**列表，也不會因此寄信；要兩者都做需分別點兩個按鈕。明細沒有 `memberLineUserId`（後台自建、未綁定或已刪除會員的訂單）或發送中時按鈕停用；`title`/`aria-label` 由 `utils/orderDisplay.js` 的 `getLineNotificationActionLabel` 決定，優先順序為「此訂單未綁定顧客 LINE 帳號」→「LINE 通知發送中」→ 依 `isArrivalLineNotificationStage`（`Number(orderStatus) >= 6`）顯示「發送 LINE 到貨／出貨通知」或「發送 LINE 通知」。**這個 `6` 的閾值與後端選卡片的條件是兩份獨立實作，後端改閾值要同步改前端。**
+- **搜尋框**（列表上方「搜尋」欄）：關鍵字可以是**訂單編號、訂購人、LINE 名稱**的任一段文字，規則集中在純函式 `utils/orderSearch.js` 的 `matchesOrderKeyword`（由 `useOrders` 的 `filteredOrders` 呼叫）：全形轉半形並忽略大小寫；以空白分隔的每個詞都要在三個欄位的任一個出現，順序不拘（`chen amy` 找得到 `Amy Chen`）；訂單編號比對的是列表第一欄實際顯示的值（沒有 `orderNo` 的舊訂單用 `#id` 搜尋，有編號的訂單則搜不到 `#id`）。這是**前端篩選**：頁面已載入目前活動的全部訂單（`listAllOrdersByActivity`），搜尋不打 API，所以改這個搜尋框的規則不需要動後端。（後端不分活動的 `GET /api/orders?keyword=` 另有自己的比對規則，給 Ctrl K 全域搜尋用，見「功能備註：Ctrl K 全域搜尋」。）
+- **勾選訂單批次操作**：表格最左邊是勾選欄（不在「欄位」選單裡、不能關）。表頭勾選框只作用在**目前這一頁**（全選 / 部分 / 沒有），其他頁的勾選保留；篩選、搜尋、重新載入、換活動後看不到的訂單自動取消勾選（`pruneSelectedIds`），批次不會改到畫面外的訂單。有勾選時篩選區下方出現深色工具列（`.selection-toolbar`，捲動時黏在上方）：「已選 N 筆」加三顆圖示鈕：改狀態（status）/ 寄確認信（mail）/ 取消選取（close）。純函式在 `utils/orderSelection.js`，狀態與動作在 `composables/useOrderBulkSelection.js`，確認視窗 `components/OrderSelectionBulkDialog.vue`（和活動層級的 `OrderBulkStatusConfirmDialog` 是兩個不同入口）。
+  - **改狀態**：只能選 3 顧客已付款 ～ 7 訂單已完成（`BULK_SELECTION_STATUS_OPTIONS`），**不提供批次取消**；已取消的訂單前端先排除、後端也會跳過。呼叫 `orderApi.bulkUpdateOrderStatus(orderIds, orderStatus)` → `POST /api/orders/bulk-status`，一次最多 **200** 筆（`MAX_BULK_ORDER_COUNT`，超過時工具列提示、「改狀態 / 寄確認信」不出現；與後端 `OrderService.MaxBulkOrderCount` 一致）。改為 3 時後端會一併把付款狀態設為「款項已收到」；改為 6 時後端對剛轉入 6 的訂單自動發 LINE 到貨通知（視窗內有提示）。結果訊息列出更新筆數、沒變動的筆數（原本就是該狀態或已取消）與前端略過的已取消筆數。這個入口不限活動是否已結束（活動層級的「一鍵改為…」才限已結束）。
+  - **寄確認信**：只寄狀態 1、2 的訂單（`canSendConfirmationEmail`，與後端 `MarkConfirmationEmailSentAsync` 的守衛一致），其他狀態直接略過；全部都不能寄時按鈕停用。前端依序一筆一筆呼叫 `POST /api/orders/{id}/send-confirmation-email`（`silent`，視窗按鈕顯示「寄送中 n / N」），單筆失敗不影響其他筆，全部跑完才 `refreshOrderPage` 一次；訊息列出寄出 / 失敗 / 略過筆數，失敗明細最多列 5 筆（用 `formatOrderNumber`）。
+  - 送出期間（`isBulkSubmitting`）勾選框、工具列與視窗的關閉都停用；完成後清空勾選。改狀態失敗時關閉視窗、保留勾選方便重試。
+- **發送 LINE 通知**：訂單明細（`OrderDetailPanel`）最上方的按鈕列只放圖示（`ActionIcon`；名稱與「寄送中…」「下載中…」等狀態放在 `title` 滑過提示與 `aria-label`，進行中時圖示閃爍；按不了的不顯示：沒綁 LINE 就沒有 LINE 鈕，別筆正在寄信 / 發 LINE 時先藏起來，這一筆自己在寄送中則保留），在「編輯訂單」「寄確認信」旁有獨立的 LINE 綠色按鈕「LINE 通知」（`.order-detail__action--line`），呼叫 `orderApi.sendOrderLineNotification` → `POST /api/orders/{id}/send-line-notification`，由後端以 LINE Messaging API 推播 Flex 卡片。**卡片內容依訂單狀態而定**（後端決定，前端只改按鈕文字）：狀態 `< 6` 送「訂單確認」卡片（引導顧客至 Email 查收確認信與匯款資訊）；狀態 `>= 6`（`6` 已聯絡顧客出貨事項、`7` 訂單已完成）送「到貨／出貨通知」卡片，配送方式為 7-11 賣貨便時卡片附上活動的賣貨便賣場按鈕（見下方「7-11 賣貨便賣場連結」）。另外，**訂單狀態轉為 `6` 已聯絡顧客出貨事項時，後端會自動發送一次到貨／出貨通知**，手動按鈕用於補發。邏輯在 `useOrderRowActions.js` 的 `sendLineNotification`（`sendingLineOrderId` / `isSendingLineNotification` 防重複點擊）：成功顯示「訂單 #id LINE 通知已發送至 {recipient}。」（`recipient` 為會員 LINE 顯示名稱或 LINE userId），失敗顯示後端訊息。**與寄確認信互相獨立**：後端不改訂單狀態，所以發送後**不重整**列表，也不會因此寄信；要兩者都做需分別點兩個按鈕。明細沒有 `memberLineUserId`（後台自建、未綁定或已刪除會員的訂單）或發送中時按鈕停用；`title`/`aria-label` 由 `utils/orderDisplay.js` 的 `getLineNotificationActionLabel` 決定，優先順序為「此訂單未綁定顧客 LINE 帳號」→「LINE 通知發送中」→ 依 `isArrivalLineNotificationStage`（`Number(orderStatus) >= 6`）顯示「發送 LINE 到貨／出貨通知」或「發送 LINE 通知」。**這個 `6` 的閾值與後端選卡片的條件是兩份獨立實作，後端改閾值要同步改前端。**
 - **7-11 賣貨便賣場連結（活動層級 `storePickupUrl`）**：每個活動可設定一個賣貨便賣場網址，供到貨／出貨 LINE 卡片的賣場按鈕使用。選填、可清除；有填時必須是 `http://` 或 `https://` 網址（`utils/orderDisplay.js` 的 `isValidStorePickupUrl`，空白視為有效＝清除；後端仍應自行驗證）。兩個設定入口：
   - **批次改為「預購已完成」（`4`）時**：`OrderBulkStatusConfirmDialog` 只在 `orderStatus === 4` 時顯示「7-11 賣貨便賣場連結（選填）」輸入框，預填 `initialStorePickupUrl`（頁面傳入 `selectedActivity.storePickupUrl`）。按確認時先驗證，不合法則顯示行內錯誤、不送出；合法則 `confirm` 事件帶 `{ storePickupUrl }`，頁面的 `confirmBulkStatusUpdate` 以第 4 個參數傳給 `orderApi.bulkUpdateActivityOrderStatus`，放進 `POST /api/orders/activity/{id}/bulk-status` 的 `storePickupUrl` 欄位（空字串＝清除）。其他目標狀態 `confirm` 帶 `{}`，payload 不含 `storePickupUrl`（`undefined` 代表不更動）。
   - **訂單列表上方的 `.store-pickup-bar`**（`.orders-header` 與 `.filter-panel` 之間，樣式在 `styles/order-list.scss`）：選了活動且位於「預購已完成」或「商品已入庫」分頁時一定顯示，其他分頁只在已設定連結時顯示。已設定時顯示連結（新分頁開啟，`rel="noopener noreferrer"`；只有通過 `isValidStorePickupUrl` 的值才綁 `href`）與「編輯賣貨便連結」，未設定時顯示提示與「設定賣貨便連結」。按鈕開啟 `ActivityStorePickupUrlDialog`（驗證後 `save` 帶出 trim 過的網址，留空即清除），頁面呼叫 `orderApi.updateActivityStorePickupUrl` → `POST /api/orders/activity/{id}/store-pickup-url`（body `{ storePickupUrl }`），成功後 `refreshOrderPage` 重整（活動列表帶回新值）、關閉視窗並顯示「已更新／已清除活動 7-11 賣貨便賣場連結」；失敗時錯誤顯示在視窗內並保留輸入。
   - 資料來源是活動列表 API（`/api/orders/activities`）每個活動的 `storePickupUrl` 欄位，前端不另外快取。
-- **訂單明細欄位**：右側明細標題是訂單編號，下面的 `detail-grid` 一列三欄（手機寬度 ≤ 620px 改單欄）：訂購人 / Email / 帳號後五碼；配送方式 / 收件電話（`recipientPhone`）/ 收件地址（`address`）；訂單狀態 / 付款狀態 / 建立時間；有補運費時另起一列顯示「自行補運費」（`detail-grid__wide`）。收件電話與地址是顧客下單當下的快照，由後端 `GET /api/orders/{id}` 回傳，沒有值（後台自建、較早的訂單、面交無地址）顯示 `-`。
+- **訂單明細的位置**：點訂單編號（或「⋯」選單的「查看明細」）開明細，外框用 `shared/components/DetailDrawer`（橘色 `#c48445`，標題是訂單編號、上方小字 `ORDER #id`，有上一筆 / 下一筆）。訂單頁版面（`.orders-layout`，用 `shared/composables/useElementWidth` 量寬度）**≥ 1340px**（`ORDER_DETAIL_INLINE_MIN_WIDTH`＝活動欄 240 + 表格欄 684 + 明細 380 + 間距）時是 `inline` 模式：明細排在表格右邊、不蓋住表格、不鎖捲動；較窄時從右側滑出蓋在表格上（鎖捲動、焦點鎖在抽屜內）。兩種模式切換時 `DetailDrawer` 以 `key` 重新掛載，焦點與 Esc 行為才會跟著換。抽屜模式下開編輯 / 確認視窗時先把抽屜收起來（`isDetailRendered`），視窗關掉後再出現。
+- **訂單明細內容**（`components/OrderDetailPanel.vue`，只負責顯示與發出事件，動作仍由頁面處理）：最上方是帶 icon + 文字的按鈕列（編輯訂單 / 寄確認信 / LINE 通知 / 下載 PDF）；接著是**訂單進度條**：狀態 1–7 共 7 格（`utils/orderStatuses.js` 的 `ORDER_PROGRESS_STEPS` / `getOrderProgress`，已取消 `8` 不算一步、整條變灰），下方文字「第 n / 7 步：狀態名稱・付款：…」；再來是欄位清單：訂購人 / LINE 名稱（`memberDisplayName`）/ Email / 帳號後五碼 / 配送方式 / 收件電話（`recipientPhone`）/ 收件地址（`address`）/ 訂單狀態 / 建立時間，有補運費時多一列「自行補運費」；最後是商品清單與訂單總額（`grandTotal`，有補運費時列出「商品小計 / 補運費」）。收件電話與地址是顧客下單當下的快照，由後端 `GET /api/orders/{id}` 回傳，沒有值（後台自建、較早的訂單、面交無地址）顯示 `-`。
+- **鍵盤切換**：明細開著時按 ↑ / ↓ 切換上一筆 / 下一筆（順序同表格目前排序；畫面上不放操作說明）。正在輸入框裡打字、開著視窗、按著修飾鍵，或其他元件已經處理掉這個按鍵（`defaultPrevented`，例如「⋯」選單裡的方向鍵）時不動作。已經開著明細時切換用 `getOrderDetail(id, { silent: true })`，不跳全域 loading 遮罩，明細面板自己變淡（`aria-busy`）。
+- **流程分頁籤**：分頁籤前面標步驟編號（1 尚未結單 → 5 已完成），後面顯示該階段的活動數。數字來自 `useOrders.loadTabSummaries`：頁面載入與 `refreshAfterOrderChange` 時，背景（`silent`）把每個分頁的 `/api/orders/activities?tab=` 都取一次存進 `activitiesByTab`；目前分頁用畫面上的活動列表，某分頁取失敗就不顯示它的數字（`tabActivityCounts` 為 `null`）。同一份資料也給 `findActivityTab(activityId)`：網址帶 `activityId` 進來、但活動不在目前分頁時（例如從活動商品頁的「訂單」頁籤進來），`applyRouteSelection` 先切到該活動所在的分頁再選取。網址另帶 `orderId` 時（首頁兩週內的訂單、顧客詳情的訂單、Ctrl K 全域搜尋），除了暫時標示那一列，也直接打開它的明細（先 `nextTick` 等換活動的 watcher 關掉舊明細，再開新的）。
+- **訂單狀態快速篩選**：搜尋框下方的 `components/OrderStatusFilter.vue` 是一排狀態膠囊（全部 + 各狀態，附筆數），筆數以「已套用關鍵字搜尋」後的訂單計算（`buildOrderStatusFilterOptions(orders, selected)`；目前選的狀態就算 0 筆也保留，方便取消）。顏色與 `OrderStatusChip` 共用 `styles/_order-status-tones.scss` 的 `order-status-tones($block)` mixin，改顏色只改那裡。
 - **編輯 / 新增訂單表單**（`OrderFormDialog`、`utils/orderForm.js`）：「帳號後五碼」為**選填**（前後端都不擋，留空後端存 `null`）；商品備註 / 規格長度上限用 `orderForm.js` 匯出的 `ORDER_ITEM_INFO_MAX_LENGTH`（**80**）。三處（輸入框 `maxlength`、載入編輯表單 `createOrderItemFromDetail`、組 payload `buildBaseOrderPayload`）都走這個常數。
   - **80 是前後端多處各自寫死的同一個數字，調整時要一起改**，否則編輯存檔會把顧客備註截斷：後端 AdminAPI `Application/Orders/OrderItemRules.MaxInfoLength`、WebAPI `Application/Cart/Handlers/AddCartItemHandler.MaxNoteLength`（顧客加入購物車的備註上限）、WebClient 的 `cart/stores/cartStore.js`、`cart/utils/cartMapper.js` 與 `product/components/ProductAddDialog.vue`（`maxlength="80"`）。
 - **預購已完成後不可再改商品**：編輯視窗開啟時，若訂單**已存的**狀態 ≥ 4（預購已完成、商品已入庫、已聯絡顧客出貨事項、訂單已完成、訂單已取消；純函式 `utils/orderStatuses.js` 的 `isOrderItemsLocked`，`useOrderForm` 的 `isItemsLocked`），商品下拉、商品備註、數量、「新增商品」與每列「刪除」全部停用並顯示說明；訂購人、Email、帳號後五碼、配送方式、訂單 / 付款狀態仍可改，補運費付款狀態在有補運費時仍可選（補運費金額欄本來就唯讀）。視窗內改狀態下拉不會立刻解鎖：要改商品必須先把狀態調回「顧客已付款」（≤ 3）並儲存，再重新開啟。後端有同樣的檢查（`OrderItemRules.AreItemsLocked`，商品不同回 `409`），所以前端只是提示、不是唯一防線；**前後端閾值是兩份獨立實作，改後端閾值要同步改前端 `isOrderItemsLocked`**（見上方「狀態碼 / 開團」的鏡像清單）。
 - **編輯視窗的停用樣式**：補運費金額與補運費狀態、被鎖定的商品列（商品下拉 / 備註 / 數量 / 刪除）與「新增商品」統一成淡米色底、灰褐字、`cursor: not-allowed`（商品列只剩一筆時「刪除」的停用也是這個外觀）；底部「刪除 / 取消 / 儲存」處理中的停用樣式不在內。全域 `reset.scss` 的 `button:disabled` 是 `cursor: wait`（給「處理中」用），所以這個覆寫只做在 `OrderFormDialog.vue`（見該檔 style 區塊的註解），不要改全域。
-- **競態**：`useOrders` 的活動 / 商品 / 訂單 / 明細載入、`newOrdersStore.refresh` 都用 request token（寫法同 `ReportsPage`），只採用最後一次發出的回應，舊回應晚到不會蓋掉新資料。儲存 / 刪除 / 批次 / 寄信 / 賣貨便連結的 in-flight 旗標（`isSavingOrder`、`isDeletingOrder`、`isBulkUpdatingStatus`、`sendingConfirmationOrderId`、`isSavingStorePickupUrl`）在重整完成前都維持 true，防止重複送出。
+- **競態**：`useOrders` 的活動 / 商品 / 訂單 / 明細載入、`newOrdersStore.refresh` 都用 request token（寫法同 `ReportsPage`），只採用最後一次發出的回應，舊回應晚到不會蓋掉新資料。儲存 / 刪除 / 批次 / 寄信 / 賣貨便連結的 in-flight 旗標（`isSavingOrder`、`isDeletingOrder`、`isBulkUpdatingStatus`、`useOrderBulkSelection` 的 `isBulkSubmitting`、`sendingConfirmationOrderId`、`isSavingStorePickupUrl`）在重整完成前都維持 true，防止重複送出。
+- **訂單狀態顏色**：訂單列表的狀態欄、右側明細的「訂單狀態」、顧客詳情的近期訂單都用 `components/OrderStatusChip.vue`（文字 + 顏色）。顏色分組在 `utils/orderStatuses.js` 的 `getOrderStatusTone`，只影響顯示：`1` 顧客已下單＝紅（要處理）、`2` 已寄確認信＝橘（等顧客付款）、`3` 顧客已付款＝綠、`4–6`＝藍（商品流程中）、`7` 訂單已完成＝灰、`8` 訂單已取消＝灰加刪除線；不認得的狀態碼落到 `unknown`（灰）。**後端新增訂單狀態時要在這裡補分組**（`orderStatuses.test.js` 會檢查 `ORDER_STATUS_OPTIONS` 每個值都有分組）。
+
+## 功能備註：首頁今日待辦
+
+- 首頁就是「今日待辦」（`dashboard/pages/DashboardPage.vue`，標題旁顯示日期；登入者名稱在頁首，不放歡迎詞），只放要動手的事，不再放功能入口卡片：
+  - **四張數字卡**（`DashboardTodoPanel.vue`，上緣用各自代表色）：未處理訂單 / 待確認付款 / 現貨缺貨 / 許願池待回覆，只有名稱和數字（不加說明文字），0 也顯示，點了到對應頁面。
+  - **需要處理的活動**（左欄）：每列＝活動名稱＋說明（`describeActivityMeta`：預購 / 現貨 · 活動狀態或「已結束 MM/DD」· 截止時間）、待辦標籤（N 筆新訂單、N 筆待付款 → 訂單頁 `?activityId=`；N 項缺貨 → 庫存管理 `?activityId=`；未設定賣貨便連結 → 訂單頁 `?activityId=`）、右邊一個主要動作（`buildActivityPrimaryAction`，依急迫度只挑一個：寄確認信 → 設定連結 → 去進貨 → 看待付款；目前都是帶 `activityId` 前往該頁處理，首頁本身不直接改資料）。全部列出（不截斷），在卡片內捲動。
+  - **即將到貨的訂單**（左欄，放在「需要處理的活動」下面；以活動為單位，不逐筆列訂單）：今天在官方出貨期間內、有有效訂單的活動。每列＝活動名稱＋說明（預購 / 現貨 · 出貨期間 MM/DD – MM/DD，`formatShippingPeriod`）、標籤（`buildArrivalActivityChips`：N 筆有效訂單；還有沒改成「商品已入庫」的才多一個 N 筆待入庫）、右邊「看訂單 →」到訂單頁 `?activityId=`。順序照後端（出貨期間結束日由近到遠），全部列出、在卡片內捲動。
+  - **兩週內的訂單**（右欄，`DashboardRecentOrders.vue`，讀 `summary.recentOrders`）：下單日（台灣日期）在今天前後 7 天內的訂單，加上全部未處理（狀態 1）訂單（不論日期）。順序照後端：未處理在前，其餘依下單時間由新到舊。未處理的列有左側橘色條＋淡橘底與「未處理」標籤，其餘顯示 `OrderStatusChip`；標題旁顯示「N 筆未處理」。每列＝訂單編號（`formatOrderNumber`）、訂購人、金額（後端 `grandTotal`），第二行狀態、活動名稱與下單時間，點了到訂單頁 `?activityId=&orderId=`（`recentOrderRoute`）打開明細。
+  - **版面**：寬螢幕（> 1100px）首頁剛好填滿視窗、整頁不捲動（`DashboardPage` 高度＝`100dvh` 扣頁首與 `.app-main` padding，下限 560px）；數字卡固定高，下方左欄兩張卡片各佔一半高度、右欄一張佔滿，清單（`.dash-card__scroll`）各自在卡片內捲動。寬度 ≤ 1100px 兩欄改上下排、回到整頁捲動，清單最高 480px；≤ 860px 數字卡改兩欄。
+  - 下方三張卡片和數字卡一樣用代表色區分區塊（`dashboard/styles/dashboard-card.scss` 的 `dash-card--activity / --arrival / --orders`：上緣色條＋淡色標題列＋標題前色塊）：需要處理的活動＝活動紅 `#b84d55`、即將到貨的訂單＝庫存綠 `#277867`、兩週內的訂單＝訂單橘 `#c48445`。
+  - 配色刻意偏淡：文字用深灰綠（`#33433c`）而非近黑，字重 500–700，不用 800 / 900。
+- 資料：`dashboard/api/dashboardApi.getDashboardSummary` → `GET /api/dashboard/summary`（`silent`）。**數字規則都在後端 `DashboardRepository`**：新訂單＝狀態 1、待付款＝狀態 2（不分活動）；缺貨＝未刪除、非預購且狀態不是已結束的活動裡庫存 ≤ 0 的現貨商品；待處理許願＝未刪除、開團決定為「尚未回覆」（`Pending`）的許願；「未設定賣貨便連結」＝活動沒有 `storePickupUrl` 但有狀態 4–6、配送方式為 7-11 賣貨便的訂單；「即將到貨的訂單」（`arrivalActivities`）＝今天（台灣日期，起訖日當天都算）落在 `officialShippingStartTime`～`officialShippingEndTime` 內、有未取消訂單的未刪除活動，待入庫＝其中狀態 1–4 的訂單；「兩週內的訂單」（`recentOrders`）＝狀態 1，或下單日（台灣日期）在今天 ±7 天內的訂單，最多 500 筆。前端 `dashboard/utils/dashboardSummary.js` 只做整理（缺值 / 負數當 0、略過沒有 id 的活動 / 訂單、無效的結束時間 / 出貨期間 / 下單時間當 null、標出未處理 `isUnprocessed`）與組連結。
+- 狀態：`dashboard/stores/dashboardSummaryStore`（Pinia，寫法同 `newOrdersStore`）：`DefaultLayout` 掛載時 `startPolling`（每 60 秒、分頁切回可見時、換頁時各更新一次）、卸載時 `stopPolling`（作廢途中的請求並清空）；request token 只採用最後一次回應。失敗時保留上次數字，首頁顯示「數字可能不是最新」；第一次就失敗才顯示錯誤。側欄的庫存 / 許願池徽章與首頁數字卡讀同一份 store。
+
+## 功能備註：Ctrl K 全域搜尋
+
+- 任何登入後的頁面按 **Ctrl K**（Mac 為 **⌘K**，輸入框裡也可以；再按一次關閉）或點頁首的「搜尋訂單、顧客」按鈕，開 `search/components/GlobalSearchDialog.vue`（由 `DefaultLayout` 開關，`isGlobalSearchShortcut` 判斷快捷鍵，加 Alt / Shift 的組合不攔）。
+- 輸入後 250ms（`SEARCH_DEBOUNCE_MS`）同時查 `GET /api/orders?keyword=`（後端比對訂購人、訂單編號、LINE 名稱、Email；`#123` 或純數字也比對訂單 id）與 `GET /api/customers?keyword=`（顯示名稱、姓名、Email、電話），兩者都 `silent`、各取 6 筆（`SEARCH_RESULT_LIMIT`）。一邊失敗仍顯示另一邊，並提示；兩邊都失敗才顯示錯誤。request token 只採用最後一次搜尋。
+- 結果分「訂單」「顧客」兩組（`buildSearchResultGroups`），↑ ↓ 在所有結果間移動（頭尾相接）、Enter 或點擊前往、Esc 關閉（捕獲階段處理並停止傳遞，不會連帶關掉底下的明細抽屜）。畫面上不放操作說明；還沒輸入時只剩輸入列，「每類只列前 6 筆」的提醒只在某一類剛好列滿時出現（`isResultLimited`）。訂單 → 訂單管理 `?activityId=&orderId=`（切到該活動並打開明細）；顧客 → 顧客管理 `?customerId=`（`CustomerListPage` 載入後打開該顧客詳情，已在顧客頁時網址變了也會處理）。關閉（沒前往結果）時焦點回到打開前的元素。
+- 輸入框用 combobox / listbox / option 的 ARIA 寫法（`aria-activedescendant` 指向目前結果）。
 
 ## 靜態資源（assets / public）與 favicon
 
@@ -176,6 +264,13 @@ XxxPage.vue (orchestration)
 - 前端做兩件事：數字輸入欄加 `max`，以及送出前由純函式 `getProductLimitError`（`activityProduct/utils/productForm.js`）、`getStockLimitError`（`inventory/utils/stockTransactionRules.js`）檢查並顯示明確訊息。兩個表單都是 `novalidate`，所以光靠 `max` 屬性不會擋送出，驗證一定要走這些函式。
 - 進貨有「30 秒內相同進貨視為重複送出」的後端防呆，回 `409`，訊息會直接顯示在庫存異動對話框（`err.message`）；不需要前端額外處理，但按鈕仍維持 `isSavingTransaction` 期間停用。
 
+## 功能備註：現貨商品初始數量（新增 / 複製）
+
+- 現貨活動**新增**商品時，「商品數量」為必填且必須是 ≥ 1 的整數（`createEmptyProductForm` 的 `amount` 預設為空白，`useProductForm` 的 `validateProductForm` 用 `getSpotAmountError` 檢查）；後端 `CreateProductHandler` 對 0 或未送回 `400`。
+- 現貨活動**複製**商品時，`useProductForm.copyProduct` 不直接呼叫 API，而是開啟 `components/ProductCopyDialog.vue` 輸入副本的初始數量；確認後由 `confirmCopyProduct` 用 `getSpotCopyAmountError`（≥ 1 的整數且 ≤ `MAX_STOCK_QUANTITY`）檢查，再以 body `{ amount }` 呼叫 `.../products/{productId}/copy`，後端替副本寫一筆進貨。API 失敗的訊息顯示在視窗內、視窗保持開啟。
+- 預購活動的新增與複製不需要數量（送 `amount: 0` / 不帶 body），複製仍是按下就直接複製。
+- 複製整個活動不在此規則內：副本活動裡的現貨商品庫存仍為 0，要到庫存管理進貨。
+
 ## 功能備註：商品批次匯入（預購）
 
 - **入口**：`activityProduct` 模組的商品頁（`ActivityProductsPage.vue`）工具列「批次匯入商品」按鈕，**只在預購活動顯示**；切換活動時會關閉視窗。按鈕開啟 `components/ProductImportDialog.vue`，狀態與流程集中在 `composables/useProductImport.js`，純函式（圖片清單整理、預覽結果 mapper、payload builder）在 `utils/productImport.js`，API 在 `api/activityProductApi.js`，樣式在 `styles/product-import-dialog.scss`。
@@ -189,6 +284,7 @@ XxxPage.vue (orchestration)
 ## 功能備註：庫存顯示
 
 - 庫存頁由 `inventory` 模組透過 `GET /api/product-stock-transactions/inventory-products` 一次取得包含 `activityId`、`activityName`、`isPreOrder`、`activityStatus`（所屬活動狀態，**只有這支庫存清單端點會帶**）、庫存與有效訂購數量的扁平商品清單；切換畫面分類不重複呼叫 API。
-- 可見規則（`inventoryProductGroups.js` 的 `filterInventoryProductsByInventoryVisibility`）：庫存 `amount` 或訂購量 `orderedAmount` 不是 0 的商品一律顯示；**現貨商品庫存 0 也顯示**（活動未結束時），才能在這裡進貨——商品編輯的數量欄是唯讀的，庫存只能從庫存管理異動，所以庫存 0 建立的現貨商品不能被藏起來；預購商品庫存與訂購量皆為 0 時不顯示；已結束活動（`activityStatus = 4`，API 在庫存清單才帶這個欄位）的 0 / 0 商品也不顯示，避免清單雜亂。`activityStatus` 缺值（舊版後端）當作未結束。頁籤筆數、搜尋結果、活動分組與空狀態皆以過濾後的商品集合計算。API 列轉換在 `inventoryProductMapper.js`。
+- 可見規則（`inventoryProductGroups.js` 的 `filterInventoryProductsByInventoryVisibility`）：庫存 `amount` 或訂購量 `orderedAmount` 不是 0 的商品一律顯示；**現貨商品庫存 0 也顯示**（活動未結束時），才能在這裡進貨——商品編輯的數量欄是唯讀的，庫存只能從庫存管理異動，所以複製活動產生或已賣完、庫存 0 的現貨商品不能被藏起來；預購商品庫存與訂購量皆為 0 時不顯示；已結束活動（`activityStatus = 4`，API 在庫存清單才帶這個欄位）的 0 / 0 商品也不顯示，避免清單雜亂。`activityStatus` 缺值（舊版後端）當作未結束。頁籤筆數、搜尋結果、活動分組與空狀態皆以過濾後的商品集合計算。API 列轉換在 `inventoryProductMapper.js`。
 - 畫面先以「現貨／預購」頁籤區分 `isPreOrder`，再於頁籤內依活動分成可收合區塊。名稱、商品類型與庫存狀態篩選及欄位排序皆在前端套用。
 - 庫存頁不使用商品層級分頁；資料切分與活動分組規則集中於 `modules/inventory/utils/inventoryProductGroups.js`，活動區塊 UI 位於 `modules/inventory/components/InventoryActivityGroup.vue`。
+- **異動明細可刪紀錄**（`ProductStockTransactionHistoryDialog.vue` + `useStockTransactionHistory`）：每列右邊「刪除」→ 明細視窗上方出現確認列（不另開視窗），確定後呼叫 `POST /api/product-stock-transactions/{id}/delete`，成功就重新載入明細與商品清單（`onChanged: loadProducts`）並在頁面上方顯示成功訊息；失敗訊息顯示在確認列。規則都在後端：進貨刪了會讓庫存變負數回 409（顯示後端訊息）；出貨只刪紀錄、訂單仍維持已出貨（確認列文字 `getStockTransactionDeleteNote` 照這個規則寫，後端改了要一起改）。

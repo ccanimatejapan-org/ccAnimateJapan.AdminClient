@@ -178,18 +178,16 @@
 }
 
 .wp-search-button {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
   border: 0;
   border-radius: 999px;
   background: #2f6f8f;
   color: #ffffff;
-  font-weight: 800;
-  letter-spacing: 0;
-  padding: 0 18px;
-  white-space: nowrap;
+  cursor: pointer;
+  padding: 0;
 }
 
 .wp-search-button:hover {

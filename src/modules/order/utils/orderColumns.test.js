@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { createOrderColumns } from './orderColumns.js'
+import { getVisibleColumns } from '@/shared/utils/tableColumns'
 
 test('createOrderColumns returns the expected column keys, labels and sortable flags', () => {
   const columns = createOrderColumns()
@@ -16,8 +17,15 @@ test('createOrderColumns returns the expected column keys, labels and sortable f
       ['total', '金額', true],
       ['orderStatus', '訂單狀態', true],
       ['createdAt', '建立時間', true],
-      ['actions', '', false],
+      ['actions', '操作', false],
     ],
+  )
+})
+
+test('the order list hides LINE name and bank digits (shown in the order detail instead)', () => {
+  assert.deepEqual(
+    getVisibleColumns(createOrderColumns()).map((column) => column.key),
+    ['id', 'subscriberName', 'total', 'orderStatus', 'createdAt', 'actions'],
   )
 })
 

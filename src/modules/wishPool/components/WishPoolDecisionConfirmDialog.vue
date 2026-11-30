@@ -26,7 +26,7 @@ defineEmits(['close', 'confirm'])
     <section class="wp-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="wp-confirm-title">
       <div class="wp-confirm-heading">
         <h2 id="wp-confirm-title">更新開團回覆</h2>
-        <IconButton variant="soft-close" aria-label="關閉" :disabled="isSaving" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" :disabled="isSaving" @click="$emit('close')" />
       </div>
       <p class="wp-confirm-copy">
         確定將「{{ item?.activityName || '#' + (item?.id || '') }}」設為{{ getWishPoolDecisionLabel(decision) }}？

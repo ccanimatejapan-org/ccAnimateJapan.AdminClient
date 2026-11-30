@@ -158,7 +158,7 @@ defineEmits([
         <div>
           <h2>{{ formMode === ACTIVITY_FORM_MODES.copy ? '複製活動' : editingActivityId ? '編輯活動' : '新增活動' }}</h2>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <div class="activity-form-grid">

@@ -9,10 +9,41 @@ import {
   countInventoryProductsByMode,
   createInventoryActivityCollapseKey,
   createInventoryActivityGroups,
+  filterInventoryProductsByActivity,
   filterInventoryProductsByInventoryVisibility,
   filterInventoryProductsByMode,
   getInventoryModeEmptyText,
+  pickInventoryModeWithProducts,
 } from './inventoryProductGroups.js'
+
+test('filters products to one activity, or returns all for an invalid activity id', () => {
+  const products = [
+    { id: 1, activityId: 10 },
+    { id: 2, activityId: '10' },
+    { id: 3, activityId: 11 },
+  ]
+
+  assert.deepEqual(filterInventoryProductsByActivity(products, 10).map((p) => p.id), [1, 2])
+  assert.deepEqual(filterInventoryProductsByActivity(products, '11').map((p) => p.id), [3])
+  assert.deepEqual(filterInventoryProductsByActivity(products, 99), [])
+  assert.equal(filterInventoryProductsByActivity(products, ''), products)
+  assert.equal(filterInventoryProductsByActivity(products, undefined), products)
+  assert.equal(filterInventoryProductsByActivity(products, 'abc'), products)
+})
+
+test('keeps the current inventory mode when it has products, otherwise switches to the other mode', () => {
+  const preOrderOnly = [{ id: 1, isPreOrder: true }]
+  const mixed = [{ id: 1, isPreOrder: true }, { id: 2, isPreOrder: false }]
+
+  assert.equal(pickInventoryModeWithProducts(preOrderOnly, INVENTORY_MODES.readyStock), INVENTORY_MODES.preOrder)
+  assert.equal(pickInventoryModeWithProducts(mixed, INVENTORY_MODES.readyStock), INVENTORY_MODES.readyStock)
+  assert.equal(pickInventoryModeWithProducts(mixed, INVENTORY_MODES.preOrder), INVENTORY_MODES.preOrder)
+  assert.equal(
+    pickInventoryModeWithProducts([{ id: 2, isPreOrder: false }], INVENTORY_MODES.preOrder),
+    INVENTORY_MODES.readyStock,
+  )
+  assert.equal(pickInventoryModeWithProducts([], INVENTORY_MODES.preOrder), INVENTORY_MODES.preOrder)
+})
 
 test('puts false and missing isPreOrder values in ready-stock mode', () => {
   const products = [
@@ -69,7 +100,7 @@ test('hides pre-order products whose amount and orderedAmount are both zero', ()
   )
 })
 
-// 現貨商品庫存 0 建立後，必須能在庫存管理看到，才能進貨（商品編輯裡的數量欄是唯讀的，庫存只能從這裡異動）。
+// 複製活動產生或已賣完、庫存 0 的現貨商品，必須能在庫存管理看到，才能進貨（商品編輯裡的數量欄是唯讀的，庫存只能從這裡異動）。
 test('keeps ready-stock products with zero stock so they can be stocked in', () => {
   const products = [
     { id: 1, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 3 },

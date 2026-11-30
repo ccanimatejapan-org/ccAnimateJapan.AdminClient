@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { createActivityTableColumns } from './activityTableColumns.js'
+import { getVisibleColumns } from '@/shared/utils/tableColumns'
 
 const makeColumns = () =>
   createActivityTableColumns({
@@ -16,12 +17,11 @@ test('createActivityTableColumns returns the expected keys, labels and sortable 
   assert.deepEqual(
     columns.map((column) => [column.key, column.label, column.sortable]),
     [
-      ['status', '活動狀態', true],
-      ['activityPeriod', '活動期間', true],
       ['name', '活動名稱', true],
-      ['image', '活動圖片', true],
-      ['address', '活動地址', true],
+      ['status', '活動狀態', true],
       ['preOrder', '活動模式', true],
+      ['activityPeriod', '活動期間', true],
+      ['address', '活動地址', true],
       ['shippingMode', '運費模式', true],
       ['groupBuyStatus', '開團狀態', true],
       ['activityType', '活動類型', true],
@@ -30,6 +30,13 @@ test('createActivityTableColumns returns the expected keys, labels and sortable 
       ['info', '備註', true],
       ['actions', '操作', false],
     ],
+  )
+})
+
+test('the activity table shows only name, status, mode, period and actions', () => {
+  assert.deepEqual(
+    getVisibleColumns(makeColumns()).map((column) => column.key),
+    ['name', 'status', 'preOrder', 'activityPeriod', 'actions'],
   )
 })
 
@@ -44,7 +51,6 @@ test('createActivityTableColumns getValue functions read activity fields and inj
   assert.equal(getValue('activityPeriod')({}), ' ')
   assert.equal(getValue('name')({ name: '夏祭' }), '夏祭')
   assert.equal(getValue('name')({}), '')
-  assert.equal(getValue('image')({ image: '/a.png' }), '/a.png')
   assert.equal(getValue('address')({ address: '東京' }), '東京')
   assert.equal(getValue('status')({ statusText: '活動開始' }), '活動開始')
   assert.equal(getValue('preOrder')({ preOrderText: '預購' }), '預購')

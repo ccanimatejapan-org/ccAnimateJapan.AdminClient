@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import CustomSelect from '@/shared/components/CustomSelect.vue'
 import AppButton from '@/shared/components/AppButton.vue'
+import ActionIcon from '@/shared/components/ActionIcon.vue'
 import IconButton from '@/shared/components/IconButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
 import { ORDER_ITEM_INFO_MAX_LENGTH } from '@/modules/order/utils/orderForm'
@@ -107,7 +108,7 @@ const getShippingPaymentStatusLabel = () =>
         <div>
           <h2>{{ props.editingOrderId ? '編輯訂單' : '新增訂單' }}</h2>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <div class="order-form-grid">
@@ -226,9 +227,14 @@ const getShippingPaymentStatusLabel = () =>
         <section class="order-items-section">
           <div class="order-items-heading">
             <h3>商品</h3>
-            <AppButton type="button" pill :disabled="props.itemsLocked" @click="$emit('add-item')">
-              新增商品
-            </AppButton>
+            <AppButton
+              v-if="!props.itemsLocked"
+              type="button"
+              pill
+              icon="plus"
+              label="新增商品"
+              @click="$emit('add-item')"
+            />
           </div>
 
           <p v-if="props.itemsLocked" class="order-items-locked-note">
@@ -271,13 +277,16 @@ const getShippingPaymentStatusLabel = () =>
                 <input v-model.number="item.amount" min="1" required type="number" :disabled="props.itemsLocked" />
               </label>
 
+              <!-- 商品已鎖定或只剩一項時不能刪 → 不顯示 -->
               <button
+                v-if="!props.itemsLocked && props.form.items.length > 1"
                 class="remove-item-button"
                 type="button"
-                :disabled="props.itemsLocked || props.form.items.length <= 1"
+                :aria-label="`刪除第 ${index + 1} 項商品`"
+                :title="`刪除第 ${index + 1} 項商品`"
                 @click="$emit('remove-item', index)"
               >
-                刪除
+                <ActionIcon name="trash" />
               </button>
             </div>
           </div>
@@ -427,9 +436,7 @@ const getShippingPaymentStatusLabel = () =>
    全域 reset 把 button:disabled 設成 wait（給「處理中」用），這裡的停用是「不能操作」，所以要蓋成 not-allowed。 */
 .order-form-grid input.readonly-input,
 .order-form-grid input:disabled,
-.order-form-grid :deep(.custom-select-trigger:disabled),
-.order-items-heading :deep(.app-button:disabled),
-.remove-item-button:disabled {
+.order-form-grid :deep(.custom-select-trigger:disabled) {
   border-color: #eaded2;
   background: #f6f1ea;
   color: #6b5f54;
@@ -491,14 +498,17 @@ const getShippingPaymentStatusLabel = () =>
 }
 
 .remove-item-button {
+  display: inline-grid;
   align-self: end;
-  min-height: 46px;
+  width: 46px;
+  height: 46px;
+  place-items: center;
   border: 1px solid #d6dde3;
   border-radius: 8px;
   background: #eef1f3;
   color: #4b5563;
-  font-weight: 800;
-  padding: 0 12px;
+  cursor: pointer;
+  padding: 0;
 }
 
 .remove-item-button:hover:not(:disabled) {

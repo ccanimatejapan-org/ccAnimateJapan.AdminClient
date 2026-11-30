@@ -75,7 +75,7 @@ const sourceLabel = computed(() =>
         <div>
           <h2>批次更新訂單狀態</h2>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <p class="bulk-dialog-copy">
