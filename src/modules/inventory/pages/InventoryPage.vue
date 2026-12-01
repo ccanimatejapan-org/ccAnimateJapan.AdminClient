@@ -86,6 +86,7 @@ const {
   isLoadingProductTypes,
   loadProductTypes,
   loadProducts,
+  refreshProducts,
   filteredProducts,
   hasFiltersApplied,
 } = useInventoryProducts({ searchFilters, errorMessage, activityFilterId })
@@ -268,7 +269,7 @@ const {
   selectTransactionOrder,
   closeTransactionDialog,
   saveTransaction,
-} = useStockTransaction({ loadProducts, statusMessage, errorMessage })
+} = useStockTransaction({ loadProducts: refreshProducts, statusMessage, errorMessage })
 
 const {
   selectedHistoryProduct,
@@ -279,12 +280,19 @@ const {
   pendingDeleteTransaction,
   isDeletingTransaction,
   deleteErrorMessage,
+  editingTransaction,
+  editForm,
+  isSavingEdit,
+  editErrorMessage,
   openTransactionHistory,
   closeTransactionHistory,
+  startEditTransaction,
+  cancelEditTransaction,
+  saveEditTransaction,
   requestDeleteTransaction,
   cancelDeleteTransaction,
   confirmDeleteTransaction,
-} = useStockTransactionHistory({ onChanged: loadProducts, statusMessage })
+} = useStockTransactionHistory({ onChanged: refreshProducts, statusMessage })
 
 const {
   selectedItem: detailProduct,
@@ -578,7 +586,14 @@ onMounted(async () => {
       :pending-delete="pendingDeleteTransaction"
       :is-deleting="isDeletingTransaction"
       :delete-error-message="deleteErrorMessage"
+      :editing-transaction="editingTransaction"
+      :edit-form="editForm"
+      :is-saving-edit="isSavingEdit"
+      :edit-error-message="editErrorMessage"
       @close="closeTransactionHistory"
+      @start-edit="startEditTransaction"
+      @cancel-edit="cancelEditTransaction"
+      @save-edit="saveEditTransaction"
       @request-delete="requestDeleteTransaction"
       @cancel-delete="cancelDeleteTransaction"
       @confirm-delete="confirmDeleteTransaction"

@@ -3,6 +3,11 @@ import { clearAdminToken, getAdminToken } from '@/shared/stores/authSession'
 import { syncAuthStoreFromStorage } from '@/shared/stores/authStore'
 import { useUiStore } from '@/shared/stores/uiStore'
 import { ApiError, unwrapApiResponse } from './apiResponse'
+import {
+  NETWORK_ERROR_MESSAGE,
+  buildServerErrorReport,
+  shouldReportServerError,
+} from './serverErrorReport'
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5221').replace(/\/$/, '')
 
@@ -77,6 +82,16 @@ export const handleUnauthorized = async () => {
   }
 }
 
+// 伺服器端錯誤（500 以上、連不到伺服器、逾時）開全域錯誤彈窗；呼叫端照樣收到 ApiError，可在頁面上顯示。
+const reportIfServerSide = (apiError, config) => {
+  if (!shouldReportServerError(apiError, config)) return
+  try {
+    useUiStore().reportServerError(buildServerErrorReport(apiError, config))
+  } catch (_) {
+    /* pinia 尚未啟用，略過 */
+  }
+}
+
 httpClient.interceptors.response.use(
   (response) => {
     if (!response.config?.silent) endLoading()
@@ -97,14 +112,24 @@ httpClient.interceptors.response.use(
       throw new ApiError(body.message || 'Unauthorized', 401, body)
     }
 
-    return unwrapApiResponse(body, response.status)
+    try {
+      return unwrapApiResponse(body, response.status)
+    } catch (err) {
+      reportIfServerSide(err, response.config)
+      throw err
+    }
   },
   async (error) => {
     if (!error.config?.silent) endLoading()
 
+    // 呼叫端主動取消（AbortController）不是錯誤：原樣丟回，不彈窗。
+    if (axios.isCancel(error)) throw error
+
     // 逾時 → 408（沿用舊行為與訊息）
     if (error.code === 'ECONNABORTED') {
-      throw new ApiError('連線逾時，請稍後再試。', 408, null)
+      const timeoutError = new ApiError('連線逾時，請稍後再試。', 408, null)
+      reportIfServerSide(timeoutError, error.config)
+      throw timeoutError
     }
 
     const status = error.response?.status
@@ -122,8 +147,12 @@ httpClient.interceptors.response.use(
       handleUnauthorized()
     }
 
-    const message = data?.message || error.message || `Request failed (${status || ''})`
-    throw new ApiError(message, Number(data?.status) || status || 0, data)
+    // 沒有 response = 根本連不到伺服器（API 沒開、網路斷、CORS 被擋）。
+    const fallbackMessage = error.response ? error.message : NETWORK_ERROR_MESSAGE
+    const message = data?.message || fallbackMessage || `Request failed (${status || ''})`
+    const apiError = new ApiError(message, Number(data?.status) || status || 0, data)
+    reportIfServerSide(apiError, error.config)
+    throw apiError
   },
 )
 
@@ -169,11 +198,13 @@ export const apiBlob = async (
     } catch (_) {
       data = null
     }
-    throw new ApiError(
+    const apiError = new ApiError(
       data?.message || `Request failed (${response.status})`,
       Number(data?.status) || response.status,
       data,
     )
+    reportIfServerSide(apiError, response.config)
+    throw apiError
   }
 
   return {

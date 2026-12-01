@@ -180,16 +180,17 @@ const {
   goToNextPage,
 } = useTablePagination(sortedOrders)
 
-// 勾選訂單 → 黑色工具列批次改狀態（3～7）/ 寄確認信。選取只留在目前篩選後的清單裡。
+// 勾選訂單 → 批次工具列改狀態（3～7）/ 寄確認信 / 發 LINE 通知。選取只留在目前篩選後的清單裡。
 const {
   selectedCount: selectedOrderCount,
   isOverSelectionLimit,
   pageSelectionState,
   statusPlan: bulkSelectionStatusPlan,
   emailPlan: bulkSelectionEmailPlan,
+  linePlan: bulkSelectionLinePlan,
   bulkAction: selectionBulkAction,
   isBulkSubmitting: isSelectionBulkSubmitting,
-  emailProgress: selectionEmailProgress,
+  sendProgress: selectionSendProgress,
   isOrderSelected,
   toggleOrderSelection,
   togglePageSelection,
@@ -198,6 +199,7 @@ const {
   closeBulkAction: closeSelectionBulkAction,
   confirmBulkStatus: confirmSelectionBulkStatus,
   confirmBulkEmail: confirmSelectionBulkEmail,
+  confirmBulkLine: confirmSelectionBulkLine,
 } = useOrderBulkSelection({
   visibleOrders: filteredOrders,
   pageOrders: pagedOrders,
@@ -206,14 +208,20 @@ const {
   refreshAfterChange: refreshOrderPage,
 })
 
-const selectionDialogCounts = computed(() =>
-  selectionBulkAction.value === ORDER_BULK_ACTIONS.EMAIL
-    ? { actionable: bulkSelectionEmailPlan.value.orderIds.length, skipped: bulkSelectionEmailPlan.value.skippedCount }
-    : { actionable: bulkSelectionStatusPlan.value.orderIds.length, skipped: bulkSelectionStatusPlan.value.canceledCount },
-)
+const selectionDialogCounts = computed(() => {
+  if (selectionBulkAction.value === ORDER_BULK_ACTIONS.EMAIL) {
+    return { actionable: bulkSelectionEmailPlan.value.orderIds.length, skipped: bulkSelectionEmailPlan.value.skippedCount }
+  }
+  if (selectionBulkAction.value === ORDER_BULK_ACTIONS.LINE) {
+    const plan = bulkSelectionLinePlan.value
+    return { actionable: plan.orderIds.length, skipped: plan.noLineCount + plan.canceledCount }
+  }
+  return { actionable: bulkSelectionStatusPlan.value.orderIds.length, skipped: bulkSelectionStatusPlan.value.canceledCount }
+})
 
 const confirmSelectionBulkAction = (orderStatus) => {
   if (selectionBulkAction.value === ORDER_BULK_ACTIONS.EMAIL) confirmSelectionBulkEmail()
+  else if (selectionBulkAction.value === ORDER_BULK_ACTIONS.LINE) confirmSelectionBulkLine()
   else confirmSelectionBulkStatus(orderStatus)
 }
 
@@ -811,43 +819,52 @@ onUnmounted(() => {
           role="region"
           aria-label="已勾選訂單的批次操作"
         >
-          <span class="selection-toolbar__count" aria-live="polite">已選 {{ selectedOrderCount }} 筆</span>
+          <span class="selection-toolbar__count" aria-live="polite">
+            <span class="selection-toolbar__count-number">{{ selectedOrderCount }}</span> 筆已選取
+          </span>
           <span v-if="isOverSelectionLimit" class="selection-toolbar__warning">
             一次最多 {{ MAX_BULK_ORDER_COUNT }} 筆，請減少勾選
           </span>
           <div class="selection-toolbar__actions">
-            <!-- 超過上限時「改狀態 / 寄確認信」按不了 → 不顯示（上方已有警告文字）；送出中只停用避免閃爍 -->
+            <!-- 超過上限時批次動作按不了 → 不顯示（上方已有警告文字）；送出中只停用避免閃爍 -->
             <button
               v-if="!isOverSelectionLimit"
               type="button"
               class="selection-toolbar__button selection-toolbar__button--primary"
-              aria-label="改勾選訂單的狀態"
-              title="改狀態"
               :disabled="isSelectionBulkSubmitting"
               @click="openSelectionBulkAction(ORDER_BULK_ACTIONS.STATUS)"
             >
               <ActionIcon name="status" />
+              <span>改狀態</span>
             </button>
             <button
               v-if="!isOverSelectionLimit && bulkSelectionEmailPlan.orderIds.length > 0"
               type="button"
               class="selection-toolbar__button"
-              aria-label="寄確認信給勾選的訂單"
-              title="寄確認信"
               :disabled="isSelectionBulkSubmitting"
               @click="openSelectionBulkAction(ORDER_BULK_ACTIONS.EMAIL)"
             >
               <ActionIcon name="mail" />
+              <span>寄確認信</span>
+            </button>
+            <button
+              v-if="!isOverSelectionLimit && bulkSelectionLinePlan.orderIds.length > 0"
+              type="button"
+              class="selection-toolbar__button selection-toolbar__button--line"
+              :disabled="isSelectionBulkSubmitting"
+              @click="openSelectionBulkAction(ORDER_BULK_ACTIONS.LINE)"
+            >
+              <ActionIcon name="line" />
+              <span>發 LINE 通知</span>
             </button>
             <button
               type="button"
               class="selection-toolbar__button selection-toolbar__button--ghost"
-              aria-label="取消選取"
-              title="取消選取"
               :disabled="isSelectionBulkSubmitting"
               @click="clearOrderSelection"
             >
               <ActionIcon name="close" />
+              <span>取消選取</span>
             </button>
           </div>
         </section>
@@ -1043,7 +1060,8 @@ onUnmounted(() => {
       :actionable-count="selectionDialogCounts.actionable"
       :skipped-count="selectionDialogCounts.skipped"
       :is-submitting="isSelectionBulkSubmitting"
-      :progress="selectionEmailProgress"
+      :progress="selectionSendProgress"
+      :line-plan="bulkSelectionLinePlan"
       @close="closeSelectionBulkAction"
       @confirm="confirmSelectionBulkAction"
     />

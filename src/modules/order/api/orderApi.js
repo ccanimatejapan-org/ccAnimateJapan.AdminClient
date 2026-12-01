@@ -105,9 +105,10 @@ export const sendOrderConfirmationEmail = async (orderId, { silent = false } = {
   return response?.data || null
 }
 
-// 透過 LINE Messaging API 推播訂單確認通知卡片給購買者；不改動訂單狀態。
-export const sendOrderLineNotification = async (orderId) => {
-  const response = await httpClient.post(`/api/orders/${orderId}/send-line-notification`)
+// 透過 LINE Messaging API 推播訂單通知卡片給購買者；不改動訂單狀態。
+// silent：批次發送時由確認視窗自己顯示進度與失敗清單，不開全域 loading 遮罩與錯誤彈窗。
+export const sendOrderLineNotification = async (orderId, { silent = false } = {}) => {
+  const response = await httpClient.post(`/api/orders/${orderId}/send-line-notification`, undefined, { silent })
   return response?.data || null
 }
 

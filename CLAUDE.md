@@ -45,7 +45,7 @@ node --import ./tools/test-alias.register.mjs --test
   - **備註與帳號後五碼**：商品備註長度上限用 `ORDER_ITEM_INFO_MAX_LENGTH`（80，前後端多處各自寫死，須一致）；「帳號後五碼」為選填。
   - **訂單編號顯示**：列表第一欄、明細標題、刪除確認視窗走 `formatOrderNumber`（有 `orderNo` 用它，否則 `#id`）；確認信成功訊息、顧客詳情、庫存進貨目前仍顯示內部 id，原因見 `ARCHITECTURE.md`。
   - **商品鎖定**：訂單狀態 ≥ 4（預購已完成）之後商品唯讀（`isOrderItemsLocked`，後端 `OrderItemRules.AreItemsLocked` 同規則，閾值要一起改）。
-  - **勾選批次**（`utils/orderSelection.js`）：改狀態只允許 3～7、最多 200 筆、跳過已取消；確認信只寄狀態 1、2。這些都是後端規則（`OrderService.BulkUpdateOrderStatusAsync`、`MarkConfirmationEmailSentAsync`）的鏡像，後端改了要一起改。
+  - **勾選批次**（`utils/orderSelection.js`）：改狀態只允許 3～7、最多 200 筆、跳過已取消；確認信只寄狀態 1、2；LINE 通知只發已綁定 LINE（列表 `hasLineAccount`）且未取消的訂單，卡片依狀態（≥ 6 到貨卡片）。這些都是後端規則（`OrderService.BulkUpdateOrderStatusAsync`、`MarkConfirmationEmailSentAsync`、`SendOrderLineNotificationHandler`）的鏡像，後端改了要一起改。
 - **下拉選單**統一用 `CustomSelect`，依模組套紅 / 橘 / 綠 / 黃 tone。
 - **顯示值由後端算**：如訂單金額一律顯示後端的 `grandTotal`（＝商品小計 `total` + 補運費 `shippingFee`），前端不自行加總；庫存只顯示 API 的 `amount` / `isOutStock`。
 - **樣式**：頁面 scss 以 `<style scoped lang="scss" src="../styles/xxx.scss">` 外掛（保持 scoped、SFC 變薄）；色彩 / 間距用 `src/styles/variables.scss` 的 token。

@@ -5,11 +5,15 @@ import {
   BULK_SELECTION_STATUS_OPTIONS,
   MAX_BULK_ORDER_COUNT,
   canSendConfirmationEmail,
+  canSendLineNotification,
   describeBulkEmailResult,
+  describeBulkFailures,
+  describeBulkLineResult,
   describeBulkStatusResult,
   getPageSelectionState,
   isBulkSelectionStatus,
   planBulkConfirmationEmail,
+  planBulkLineNotification,
   planBulkStatusChange,
   pruneSelectedIds,
   setPageSelection,
@@ -87,4 +91,47 @@ test('bulk email result message reports sent, failed and skipped counts', () => 
     describeBulkEmailResult({ sentCount: 1, failures: [{ orderId: 5 }], skippedCount: 3 }),
     '已寄出 1 封確認信；1 筆寄送失敗；3 筆狀態不是「顧客已下單 / 已寄送訂單確認信」，已略過',
   )
+})
+
+test('canSendLineNotification: only bound LINE accounts on non-canceled orders', () => {
+  assert.equal(canSendLineNotification({ orderStatus: 1, hasLineAccount: true }), true)
+  assert.equal(canSendLineNotification({ orderStatus: 7, hasLineAccount: true }), true)
+  assert.equal(canSendLineNotification({ orderStatus: 8, hasLineAccount: true }), false)
+  assert.equal(canSendLineNotification({ orderStatus: 2, hasLineAccount: false }), false)
+  assert.equal(canSendLineNotification({ orderStatus: 2 }), false)
+  assert.equal(canSendLineNotification(null), false)
+})
+
+test('planBulkLineNotification: splits sendable, arrival cards, no-LINE and canceled', () => {
+  const plan = planBulkLineNotification([
+    { id: '1', orderStatus: 1, hasLineAccount: true },
+    { id: 2, orderStatus: 5, hasLineAccount: true },
+    { id: 3, orderStatus: 6, hasLineAccount: true },
+    { id: 4, orderStatus: 7, hasLineAccount: true },
+    { id: 5, orderStatus: 3, hasLineAccount: false },
+    { id: 6, orderStatus: 8, hasLineAccount: true },
+    { id: 7, orderStatus: 8, hasLineAccount: false },
+  ])
+  assert.deepEqual(plan, { orderIds: [1, 2, 3, 4], arrivalCount: 2, noLineCount: 1, canceledCount: 2 })
+  assert.deepEqual(planBulkLineNotification(null), { orderIds: [], arrivalCount: 0, noLineCount: 0, canceledCount: 0 })
+})
+
+test('describeBulkLineResult lists sent, failed and skipped counts', () => {
+  assert.equal(describeBulkLineResult({ sentCount: 3 }), '已發送 3 則 LINE 通知')
+  assert.equal(
+    describeBulkLineResult({ sentCount: 1, failures: [{ orderId: 5 }], noLineCount: 2, canceledCount: 1 }),
+    '已發送 1 則 LINE 通知；1 筆發送失敗；2 筆未綁定 LINE，已略過；1 筆已取消，已略過',
+  )
+})
+
+test('describeBulkFailures uses order labels and caps the list at 5', () => {
+  assert.equal(describeBulkFailures([], new Map(), '寄送'), '')
+  const labels = new Map([[1, 'CJ001']])
+  assert.equal(
+    describeBulkFailures([{ orderId: 1, message: '連結未設定' }, { orderId: 2, message: '逾時' }], labels, 'LINE 發送'),
+    'LINE 發送失敗：CJ001（連結未設定）、#2（逾時）',
+  )
+  const many = Array.from({ length: 7 }, (_, index) => ({ orderId: index + 10, message: 'x' }))
+  const text = describeBulkFailures(many, new Map(), '寄送')
+  assert.match(text, /^寄送失敗：#10（x）、#11（x）、#12（x）、#13（x）、#14（x） 等 7 筆$/)
 })

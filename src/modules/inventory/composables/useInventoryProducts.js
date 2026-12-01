@@ -37,22 +37,37 @@ export const useInventoryProducts = ({ searchFilters, errorMessage, activityFilt
     }
   }
 
-  const loadProducts = async () => {
-    isLoadingProducts.value = true
+  // 只採用最後一次請求的結果，避免較慢的舊回應蓋掉新資料。
+  let latestProductsRequest = 0
+
+  const fetchProducts = async ({ silent }) => {
+    const request = ++latestProductsRequest
+    if (!silent) isLoadingProducts.value = true
     errorMessage.value = ''
 
     try {
       const responseProducts = await listInventoryProducts()
+      if (request !== latestProductsRequest) return
       products.value = filterInventoryProductsByInventoryVisibility(
         responseProducts.map(mapInventoryProductFromApi),
       )
     } catch (err) {
+      if (request !== latestProductsRequest) return
       errorMessage.value = err.message || '載入庫存商品失敗。'
-      products.value = []
+      // 背景重整失敗時保留目前的清單，只顯示錯誤訊息。
+      if (!silent) products.value = []
     } finally {
-      isLoadingProducts.value = false
+      // 由最後一次請求收尾；背景重整搶先完成時也要清掉還在進行的初次載入狀態。
+      if (request === latestProductsRequest) isLoadingProducts.value = false
     }
   }
+
+  // 初次載入：清單先換成「正在載入商品...」。
+  const loadProducts = () => fetchProducts({ silent: false })
+
+  // 進出貨、修改或刪除後的重整：舊清單留在畫面上直接換資料，
+  // 不卸載清單，所以捲動位置、展開狀態與目前分頁都維持原樣。
+  const refreshProducts = () => fetchProducts({ silent: true })
 
   const filteredProducts = computed(() =>
     filterInventoryProductsByActivity(products.value, unref(activityFilterId))
@@ -70,6 +85,7 @@ export const useInventoryProducts = ({ searchFilters, errorMessage, activityFilt
     isLoadingProductTypes,
     loadProductTypes,
     loadProducts,
+    refreshProducts,
     filteredProducts,
     hasFiltersApplied,
     filteredProductsCount,

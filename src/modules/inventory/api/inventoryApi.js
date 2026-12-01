@@ -8,6 +8,13 @@ export const createProductStockTransaction = (payload) =>
 export const deleteProductStockTransaction = (transactionId) =>
   httpClient.post(`/api/product-stock-transactions/${transactionId}/delete`)
 
+// 修改一筆紀錄（進貨：{ amount, unitCost }；出貨：{ unitPrice }，數量與訂單綁定不能改）。
+// 進貨數量改小會讓庫存變負數時後端回 409。
+export const updateProductStockTransaction = async (transactionId, payload) => {
+  const response = await httpClient.post(`/api/product-stock-transactions/${transactionId}/update`, payload)
+  return response?.data
+}
+
 export const listInventoryProducts = async () => {
   const response = await httpClient.get('/api/product-stock-transactions/inventory-products')
   return response?.data || []

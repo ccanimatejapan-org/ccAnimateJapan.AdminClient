@@ -1,14 +1,17 @@
 import { computed, ref, watch } from 'vue'
-import { bulkUpdateOrderStatus, sendOrderConfirmationEmail } from '@/modules/order/api/orderApi'
+import { bulkUpdateOrderStatus, sendOrderConfirmationEmail, sendOrderLineNotification } from '@/modules/order/api/orderApi'
 import { formatOrderNumber } from '@/modules/order/utils/orderDisplay'
 import { getOrderStatusLabel } from '@/modules/order/utils/orderStatuses'
 import {
   MAX_BULK_ORDER_COUNT,
   describeBulkEmailResult,
+  describeBulkFailures,
+  describeBulkLineResult,
   describeBulkStatusResult,
   getPageSelectionState,
   isBulkSelectionStatus,
   planBulkConfirmationEmail,
+  planBulkLineNotification,
   planBulkStatusChange,
   pruneSelectedIds,
   setPageSelection,
@@ -18,9 +21,10 @@ import {
 export const ORDER_BULK_ACTIONS = {
   STATUS: 'status',
   EMAIL: 'email',
+  LINE: 'line',
 }
 
-// 訂單列表的勾選與批次操作（改狀態 3～7、寄確認信）。
+// 訂單列表的勾選與批次操作（改狀態 3～7、寄確認信、發 LINE 通知）。
 // - visibleOrders：目前篩選後的完整清單（跨表格分頁）；選取只會留在這份清單裡，篩選掉的會自動取消勾選。
 // - pageOrders：目前表格這一頁，表頭勾選框只作用在這一頁。
 // - 完成後一律走 refreshAfterChange（訂單頁的 refreshOrderPage），再清空選取。
@@ -34,7 +38,7 @@ export const useOrderBulkSelection = ({
   const selectedOrderIds = ref([])
   const bulkAction = ref(null)
   const isBulkSubmitting = ref(false)
-  const emailProgress = ref({ done: 0, total: 0 })
+  const sendProgress = ref({ done: 0, total: 0 })
 
   const selectedIdSet = computed(() => new Set(selectedOrderIds.value.map(Number)))
   const selectedOrders = computed(() =>
@@ -46,6 +50,7 @@ export const useOrderBulkSelection = ({
 
   const statusPlan = computed(() => planBulkStatusChange(selectedOrders.value))
   const emailPlan = computed(() => planBulkConfirmationEmail(selectedOrders.value))
+  const linePlan = computed(() => planBulkLineNotification(selectedOrders.value))
 
   const isOrderSelected = (orderId) => selectedIdSet.value.has(Number(orderId))
   const toggleOrderSelection = (orderId) => {
@@ -116,7 +121,27 @@ export const useOrderBulkSelection = ({
     )
   }
 
-  // 確認信一封一封寄（後端一次只寄一筆），單筆失敗不影響其他筆；全部跑完才重整一次。
+  // 確認信 / LINE 都是一筆一筆送（後端一次只處理一筆），單筆失敗不影響其他筆；回傳成功數與失敗清單。
+  const runSequentially = async (orderIds, send, fallbackMessage) => {
+    sendProgress.value = { done: 0, total: orderIds.length }
+    let sentCount = 0
+    const failures = []
+    for (const orderId of orderIds) {
+      try {
+        await send(orderId)
+        sentCount += 1
+      } catch (err) {
+        failures.push({ orderId, message: err?.message || fallbackMessage })
+      }
+      sendProgress.value = { done: sendProgress.value.done + 1, total: orderIds.length }
+    }
+    return { sentCount, failures }
+  }
+
+  const getOrderLabels = () =>
+    new Map(selectedOrders.value.map((order) => [Number(order.id), formatOrderNumber(order)]))
+
+  // 確認信會改訂單狀態（1 → 2），全部跑完才重整一次。
   const confirmBulkEmail = async () => {
     if (isBulkSubmitting.value) return
     const { orderIds, skippedCount } = emailPlan.value
@@ -125,28 +150,41 @@ export const useOrderBulkSelection = ({
     isBulkSubmitting.value = true
     errorMessage.value = ''
     statusMessage.value = ''
-    emailProgress.value = { done: 0, total: orderIds.length }
 
-    let sentCount = 0
-    const failures = []
-    for (const orderId of orderIds) {
-      try {
-        await sendOrderConfirmationEmail(orderId, { silent: true })
-        sentCount += 1
-      } catch (err) {
-        failures.push({ orderId, message: err?.message || '寄送失敗' })
-      }
-      emailProgress.value = { done: emailProgress.value.done + 1, total: orderIds.length }
-    }
+    const labelById = getOrderLabels()
+    const { sentCount, failures } = await runSequentially(
+      orderIds,
+      (orderId) => sendOrderConfirmationEmail(orderId, { silent: true }),
+      '寄送失敗',
+    )
 
-    // 失敗明細最多列 5 筆，避免訊息太長；用顧客看得到的訂單編號
-    const labelById = new Map(selectedOrders.value.map((order) => [Number(order.id), formatOrderNumber(order)]))
-    const failureDetail = failures.length > 0
-      ? `寄送失敗：${failures.slice(0, 5).map((failure) => `${labelById.get(failure.orderId) || `#${failure.orderId}`}（${failure.message}）`).join('、')}`
-        + (failures.length > 5 ? ` 等 ${failures.length} 筆` : '')
-      : ''
+    await finishBulkAction(
+      describeBulkEmailResult({ sentCount, failures, skippedCount }),
+      describeBulkFailures(failures, labelById, '寄送'),
+    )
+  }
 
-    await finishBulkAction(describeBulkEmailResult({ sentCount, failures, skippedCount }), failureDetail)
+  // LINE 通知不改訂單狀態；仍走 finishBulkAction 重整，與其他批次操作一致（也順便清掉勾選）。
+  const confirmBulkLine = async () => {
+    if (isBulkSubmitting.value) return
+    const { orderIds, noLineCount, canceledCount } = linePlan.value
+    if (orderIds.length === 0) return
+
+    isBulkSubmitting.value = true
+    errorMessage.value = ''
+    statusMessage.value = ''
+
+    const labelById = getOrderLabels()
+    const { sentCount, failures } = await runSequentially(
+      orderIds,
+      (orderId) => sendOrderLineNotification(orderId, { silent: true }),
+      '發送失敗',
+    )
+
+    await finishBulkAction(
+      describeBulkLineResult({ sentCount, failures, noLineCount, canceledCount }),
+      describeBulkFailures(failures, labelById, 'LINE 發送'),
+    )
   }
 
   return {
@@ -157,9 +195,10 @@ export const useOrderBulkSelection = ({
     pageSelectionState,
     statusPlan,
     emailPlan,
+    linePlan,
     bulkAction,
     isBulkSubmitting,
-    emailProgress,
+    sendProgress,
     isOrderSelected,
     toggleOrderSelection,
     togglePageSelection,
@@ -168,5 +207,6 @@ export const useOrderBulkSelection = ({
     closeBulkAction,
     confirmBulkStatus,
     confirmBulkEmail,
+    confirmBulkLine,
   }
 }

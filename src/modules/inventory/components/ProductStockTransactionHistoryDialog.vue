@@ -5,7 +5,9 @@ import AppButton from '@/shared/components/AppButton.vue'
 import IconButton from '@/shared/components/IconButton.vue'
 import IconActionButton from '@/shared/components/IconActionButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
+import { MAX_STOCK_QUANTITY, MAX_UNIT_AMOUNT } from '@/shared/constants/productLimits'
 import {
+  STOCK_OUT_EDIT_NOTE,
   describeStockTransaction,
   getStockTransactionDeleteNote,
 } from '@/modules/inventory/utils/stockTransactionRules'
@@ -48,9 +50,49 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // 編輯：點列上的「編輯」→ 該列數字欄變輸入框（進貨：數量 + 單位成本；出貨：只有單位售價）。
+  // editForm 是 composable 的 reactive 物件，輸入框直接 v-model 它（與 ProductStockTransactionDialog 的 form 相同做法）。
+  editingTransaction: {
+    type: Object,
+    default: null,
+  },
+  editForm: {
+    type: Object,
+    required: true,
+  },
+  isSavingEdit: {
+    type: Boolean,
+    default: false,
+  },
+  editErrorMessage: {
+    type: String,
+    default: '',
+  },
 })
 
-defineEmits(['close', 'request-delete', 'cancel-delete', 'confirm-delete'])
+const emit = defineEmits([
+  'close',
+  'request-delete',
+  'cancel-delete',
+  'confirm-delete',
+  'start-edit',
+  'cancel-edit',
+  'save-edit',
+])
+
+const isBusy = computed(() => props.isDeleting || props.isSavingEdit)
+const isEditing = (transaction) => props.editingTransaction?.id === transaction.id
+
+// Enter 儲存、Escape 只取消編輯（不要連帶關掉整個視窗）
+const onEditKeydown = (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    emit('save-edit')
+  } else if (event.key === 'Escape') {
+    event.stopPropagation()
+    emit('cancel-edit')
+  }
+}
 
 const columns = [
   { key: 'createdAt', label: '時間', sortable: true, getValue: (row) => new Date(row.createdAt || 0) },
@@ -108,6 +150,14 @@ const {
         </div>
       </div>
 
+      <div v-if="editingTransaction" class="edit-notice" role="status">
+        <strong>
+          編輯 {{ formatDateTime(editingTransaction.createdAt) }} 的{{ describeStockTransaction(editingTransaction) }}
+        </strong>
+        <span>{{ editingTransaction.inOrOut ? '可修改數量與單位成本，按 Enter 儲存、Esc 取消。' : STOCK_OUT_EDIT_NOTE }}</span>
+        <span v-if="editErrorMessage" class="edit-notice__error">{{ editErrorMessage }}</span>
+      </div>
+
       <div v-if="!errorMessage && transactions.length" class="history-table-wrap">
         <table class="history-table">
           <thead>
@@ -136,7 +186,10 @@ const {
             <tr
               v-for="transaction in sortedItems"
               :key="transaction.id"
-              :class="{ 'is-pending-delete': pendingDelete?.id === transaction.id }"
+              :class="{
+                'is-pending-delete': pendingDelete?.id === transaction.id,
+                'is-editing': isEditing(transaction),
+              }"
             >
               <td>{{ formatDateTime(transaction.createdAt) }}</td>
               <td>
@@ -144,18 +197,94 @@ const {
                   {{ transaction.inOrOut ? '進貨' : '出貨' }}
                 </span>
               </td>
-              <td>{{ Number(transaction.amount || 0).toLocaleString() }}</td>
-              <td>{{ transaction.unitCost == null ? '-' : formatCurrency(transaction.unitCost) }}</td>
-              <td>{{ transaction.unitPrice == null ? '-' : formatCurrency(transaction.unitPrice) }}</td>
+              <template v-if="isEditing(transaction)">
+                <td>
+                  <input
+                    v-if="transaction.inOrOut"
+                    v-model.number="editForm.amount"
+                    class="edit-input"
+                    type="number"
+                    min="1"
+                    :max="MAX_STOCK_QUANTITY"
+                    step="1"
+                    aria-label="數量"
+                    :disabled="isSavingEdit"
+                    @keydown="onEditKeydown"
+                  />
+                  <template v-else>{{ Number(transaction.amount || 0).toLocaleString() }}</template>
+                </td>
+                <td>
+                  <input
+                    v-if="transaction.inOrOut"
+                    v-model.number="editForm.unitValue"
+                    class="edit-input"
+                    type="number"
+                    min="0"
+                    :max="MAX_UNIT_AMOUNT"
+                    step="1"
+                    aria-label="單位成本"
+                    :disabled="isSavingEdit"
+                    @keydown="onEditKeydown"
+                  />
+                  <template v-else>-</template>
+                </td>
+                <td>
+                  <input
+                    v-if="!transaction.inOrOut"
+                    v-model.number="editForm.unitValue"
+                    class="edit-input"
+                    type="number"
+                    min="0"
+                    :max="MAX_UNIT_AMOUNT"
+                    step="1"
+                    aria-label="單位售價"
+                    :disabled="isSavingEdit"
+                    @keydown="onEditKeydown"
+                  />
+                  <template v-else>-</template>
+                </td>
+              </template>
+              <template v-else>
+                <td>{{ Number(transaction.amount || 0).toLocaleString() }}</td>
+                <td>{{ transaction.unitCost == null ? '-' : formatCurrency(transaction.unitCost) }}</td>
+                <td>{{ transaction.unitPrice == null ? '-' : formatCurrency(transaction.unitPrice) }}</td>
+              </template>
               <td>#{{ transaction.createAdminId }}</td>
               <td>
-                <IconActionButton
-                  icon="trash"
-                  accent="#b84d55"
-                  :label="`刪除 ${formatDateTime(transaction.createdAt)} 的${describeStockTransaction(transaction)}`"
-                  :disabled="isDeleting"
-                  @click="$emit('request-delete', transaction)"
-                />
+                <div class="row-actions">
+                  <template v-if="isEditing(transaction)">
+                    <IconActionButton
+                      icon="check"
+                      primary
+                      accent="#277867"
+                      :label="isSavingEdit ? '儲存中…' : '儲存'"
+                      :disabled="isSavingEdit"
+                      @click="$emit('save-edit')"
+                    />
+                    <IconActionButton
+                      icon="close"
+                      label="取消編輯"
+                      :disabled="isSavingEdit"
+                      @click="$emit('cancel-edit')"
+                    />
+                  </template>
+                  <template v-else>
+                    <IconActionButton
+                      icon="edit"
+                      accent="#277867"
+                      :label="`編輯 ${formatDateTime(transaction.createdAt)} 的${describeStockTransaction(transaction)}`"
+                      :disabled="isBusy"
+                      @click="$emit('start-edit', transaction)"
+                    />
+                    <IconActionButton
+                      icon="trash"
+                      accent="#b84d55"
+                      :label="`刪除 ${formatDateTime(transaction.createdAt)} 的${describeStockTransaction(transaction)}`"
+                      :disabled="isBusy"
+                      @click="$emit('request-delete', transaction)"
+                    />
+                  </template>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -315,6 +444,51 @@ const {
 
 .history-table tr.is-pending-delete td {
   background: #fdf3f4;
+}
+
+.history-table tr.is-editing td {
+  background: #f0faf4;
+}
+
+.row-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.edit-input {
+  width: 110px;
+  border: 1px solid #bfd8cb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #13201c;
+  font: inherit;
+  padding: 6px 8px;
+  text-align: right;
+}
+
+.edit-input:focus-visible {
+  outline: 2px solid #277867;
+  outline-offset: 1px;
+}
+
+.edit-notice {
+  display: grid;
+  gap: 2px;
+  border: 1px solid #bfd8cb;
+  border-radius: 12px;
+  background: #f0faf4;
+  color: #22614c;
+  font-size: 0.9rem;
+  padding: 12px 16px;
+}
+
+.edit-notice strong {
+  font-weight: 700;
+}
+
+.edit-notice__error {
+  color: #b23b2a;
+  font-weight: 700;
 }
 
 .visually-hidden {
