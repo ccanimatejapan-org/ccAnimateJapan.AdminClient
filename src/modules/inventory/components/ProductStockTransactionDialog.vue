@@ -69,7 +69,7 @@ const selectOrder = (orderId) => {
     <form class="stock-dialog" novalidate @submit.prevent="$emit('submit')">
       <div class="dialog-heading">
         <h2>{{ actionText }}庫存</h2>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">x</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <div class="stock-form-grid">

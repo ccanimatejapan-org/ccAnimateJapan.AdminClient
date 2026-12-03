@@ -1,7 +1,9 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import ActivityNoteDialog from '@/shared/components/ActivityNoteDialog.vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import CustomSelect from '@/shared/components/CustomSelect.vue'
+import ColumnPicker from '@/shared/components/ColumnPicker.vue'
+import { useColumnPreferences } from '@/shared/composables/useColumnPreferences'
 import ProductStockTransactionDialog from '@/modules/inventory/components/ProductStockTransactionDialog.vue'
 import ProductStockTransactionHistoryDialog from '@/modules/inventory/components/ProductStockTransactionHistoryDialog.vue'
 import InventoryActivityGroup from '@/modules/inventory/components/InventoryActivityGroup.vue'
@@ -9,9 +11,14 @@ import PageHeading from '@/shared/components/PageHeading.vue'
 import PageShell from '@/shared/components/PageShell.vue'
 import PanelCard from '@/shared/components/PanelCard.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
+import ProductDetailDrawer from '@/shared/components/ProductDetailDrawer.vue'
+import ActionIcon from '@/shared/components/ActionIcon.vue'
+import AppButton from '@/shared/components/AppButton.vue'
+import { NAV_ICON_PATHS } from '@/shared/constants/navigation'
 import { useTableSort } from '@/shared/composables/useTableSort'
-import { useNoteDialog } from '@/shared/composables/useNoteDialog'
-import { sanitizeHtml, stripHtml } from '@/shared/utils/html'
+import { useDetailDrawer } from '@/shared/composables/useDetailDrawer'
+import { useDialogScrollLock } from '@/shared/composables/useDialogScrollLock'
+import { stripHtml } from '@/shared/utils/html'
 import { formatDateTime } from '@/shared/utils/format'
 import { PRODUCT_STOCK_FILTERS, createEmptyProductFilters } from '@/modules/activityProduct/utils/productFilters'
 import { toNumber } from '@/modules/activityProduct/utils/productMapper'
@@ -26,15 +33,12 @@ import {
   countInventoryProductsByMode,
   createInventoryActivityCollapseKey,
   createInventoryActivityGroups,
+  filterInventoryProductsByActivity,
   filterInventoryProductsByMode,
   getInventoryModeEmptyText,
+  pickInventoryModeWithProducts,
 } from '@/modules/inventory/utils/inventoryProductGroups'
 
-const inventoryIconPaths = [
-  'M12 3 21 8l-9 5-9-5 9-5Z',
-  'M3 8v8l9 5 9-5V8',
-  'M12 13v8',
-]
 const productStockOptions = [
   {
     value: PRODUCT_STOCK_FILTERS.inStock,
@@ -64,6 +68,15 @@ const errorMessage = ref('')
 const statusMessage = ref('')
 const searchFilters = reactive(createEmptyProductFilters())
 
+const route = useRoute()
+const router = useRouter()
+
+// 網址 ?activityId=（從商品管理頁的「庫存」頁籤進來）：只顯示這個活動的商品，篩選列上顯示可移除的標籤
+const activityFilterId = computed(() => {
+  const id = Number(route.query.activityId)
+  return Number.isFinite(id) && id > 0 ? id : null
+})
+
 const inventoryRuleText = '庫存數量與庫存狀態皆依庫存異動資料回傳；訂購數量為有效訂單件數減出貨。現貨商品庫存為 0 也會顯示，可直接進貨。'
 
 const {
@@ -73,17 +86,25 @@ const {
   isLoadingProductTypes,
   loadProductTypes,
   loadProducts,
+  refreshProducts,
   filteredProducts,
   hasFiltersApplied,
-} = useInventoryProducts({ searchFilters, errorMessage })
+} = useInventoryProducts({ searchFilters, errorMessage, activityFilterId })
 
-const {
-  isNoteDialogOpen,
-  selectedNoteHtml,
-  selectedNoteTitle,
-  openNoteDialog,
-  closeNoteDialog,
-} = useNoteDialog({ getNoteTitle: (item) => item?.name || '商品備註' })
+const activityFilterProducts = computed(() =>
+  activityFilterId.value ? filterInventoryProductsByActivity(products.value, activityFilterId.value) : [],
+)
+const activityFilterLabel = computed(() => {
+  if (!activityFilterId.value) return ''
+  const name = activityFilterProducts.value.find((product) => product.activityName)?.activityName
+  return name || `活動 #${activityFilterId.value}`
+})
+
+const clearActivityFilter = () => {
+  if (!activityFilterId.value) return
+  const { activityId: _removed, ...restQuery } = route.query
+  router.replace({ query: restQuery })
+}
 
 const formatCurrency = (value, prefix = 'NT$') => `${prefix} ${toNumber(value).toLocaleString()}`
 
@@ -96,6 +117,15 @@ const productTableColumns = createProductTableColumns({
   includeActions: true,
   includeOrderedAmount: true,
 })
+
+// 「欄位」選單自選的顯示欄位（記在瀏覽器，和活動商品頁分開記）；排序仍用 productTableColumns
+const {
+  columns: displayedProductColumns,
+  columnOptions: productColumnOptions,
+  hasCustomColumns: hasCustomProductColumns,
+  setColumnVisible: setProductColumnVisible,
+  resetColumns: resetProductColumns,
+} = useColumnPreferences('cc-admin:columns:inventory', productTableColumns)
 
 const activeInventoryMode = ref(INVENTORY_MODES.readyStock)
 const inventoryTabButtons = ref([])
@@ -129,13 +159,32 @@ const {
 const currentActivityGroups = computed(() =>
   createInventoryActivityGroups(sortedCurrentModeProducts.value),
 )
-const currentEmptyProductText = computed(() =>
-  getInventoryModeEmptyText({
+// 詳細資料抽屜的上一筆 / 下一筆照畫面上的順序走（活動分組 → 組內排序），收合的分組也走得到
+const currentDisplayProducts = computed(() =>
+  currentActivityGroups.value.flatMap((group) => group.products),
+)
+const currentEmptyProductText = computed(() => {
+  if (activityFilterId.value && !activityFilterProducts.value.length) {
+    return '這個活動目前沒有需要在庫存管理處理的商品'
+  }
+  return getInventoryModeEmptyText({
     mode: activeInventoryMode.value,
     modeTotalCount: totalProductModeCounts.value[activeInventoryMode.value],
     modeFilteredCount:
       filteredProductModeCounts.value[activeInventoryMode.value],
-  }),
+  })
+})
+
+// 帶活動進來時，停在這個活動有商品的現貨 / 預購分頁（商品載入完、或換了活動時各判斷一次）
+watch(
+  () => [activityFilterId.value, isLoadingProducts.value],
+  ([activityId, isLoading]) => {
+    if (!activityId || isLoading) return
+    activeInventoryMode.value = pickInventoryModeWithProducts(
+      activityFilterProducts.value,
+      activeInventoryMode.value,
+    )
+  },
 )
 
 const selectInventoryMode = (mode) => {
@@ -220,7 +269,7 @@ const {
   selectTransactionOrder,
   closeTransactionDialog,
   saveTransaction,
-} = useStockTransaction({ loadProducts, statusMessage, errorMessage })
+} = useStockTransaction({ loadProducts: refreshProducts, statusMessage, errorMessage })
 
 const {
   selectedHistoryProduct,
@@ -228,12 +277,56 @@ const {
   isLoadingHistory,
   transactionHistory,
   historyErrorMessage,
+  pendingDeleteTransaction,
+  isDeletingTransaction,
+  deleteErrorMessage,
+  editingTransaction,
+  editForm,
+  isSavingEdit,
+  editErrorMessage,
   openTransactionHistory,
   closeTransactionHistory,
-} = useStockTransactionHistory()
+  startEditTransaction,
+  cancelEditTransaction,
+  saveEditTransaction,
+  requestDeleteTransaction,
+  cancelDeleteTransaction,
+  confirmDeleteTransaction,
+} = useStockTransactionHistory({ onChanged: refreshProducts, statusMessage })
+
+const {
+  selectedItem: detailProduct,
+  isDetailOpen: isProductDetailOpen,
+  hasPrevious: hasPreviousProduct,
+  hasNext: hasNextProduct,
+  positionLabel: productDetailPosition,
+  openDetail: openProductDetail,
+  closeDetail: closeProductDetail,
+  showPrevious: showPreviousProduct,
+  showNext: showNextProduct,
+} = useDetailDrawer(currentDisplayProducts)
+
+// 抽屜裡的進貨 / 出貨 / 明細：先關抽屜再開對應視窗，避免兩層疊在一起
+const runFromProductDetail = (action) => () => {
+  const product = detailProduct.value
+  closeProductDetail()
+  if (product) action(product)
+}
+const stockInFromProductDetail = runFromProductDetail((product) => openTransactionDialog(product, true))
+const stockOutFromProductDetail = runFromProductDetail((product) => openTransactionDialog(product, false))
+const stockHistoryFromProductDetail = runFromProductDetail(openTransactionHistory)
+
+const isAnyDialogOpen = computed(
+  () =>
+    isProductDetailOpen.value ||
+    isTransactionDialogOpen.value ||
+    isHistoryDialogOpen.value,
+)
+useDialogScrollLock(isAnyDialogOpen)
 
 const clearSearchFilters = () => {
   Object.assign(searchFilters, createEmptyProductFilters())
+  clearActivityFilter()
 }
 
 onMounted(async () => {
@@ -248,7 +341,7 @@ onMounted(async () => {
       <div class="inventory-hero__title">
         <span class="inventory-hero__icon" aria-hidden="true">
           <svg viewBox="0 0 24 24">
-            <path v-for="path in inventoryIconPaths" :key="path" :d="path" />
+            <path v-for="path in NAV_ICON_PATHS.inventory" :key="path" :d="path" />
           </svg>
         </span>
         <PageHeading title="庫存管理" />
@@ -268,7 +361,7 @@ onMounted(async () => {
           <div class="inventory-title-row">
             <span class="management-title-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24">
-                <path v-for="path in inventoryIconPaths" :key="path" :d="path" />
+                <path v-for="path in NAV_ICON_PATHS.inventory" :key="path" :d="path" />
               </svg>
             </span>
             <div class="inventory-title-copy">
@@ -279,6 +372,23 @@ onMounted(async () => {
         </div>
 
         <section class="inventory-filter-panel" aria-label="庫存搜尋條件">
+          <!-- 放第一個並佔滿整列，下面的篩選欄位排版不受影響 -->
+          <div v-if="activityFilterId" class="inventory-activity-filter">
+            <span class="inventory-activity-filter__label">只顯示活動</span>
+            <span class="inventory-activity-filter__chip">
+              <span>{{ activityFilterLabel }}</span>
+              <button
+                type="button"
+                class="inventory-activity-filter__remove"
+                :aria-label="`取消只顯示活動「${activityFilterLabel}」`"
+                title="顯示全部活動"
+                @click="clearActivityFilter"
+              >
+                <ActionIcon name="close" />
+              </button>
+            </span>
+          </div>
+
           <label class="inventory-filter-field">
             <span>商品名稱</span>
             <input v-model.trim="searchFilters.name" type="search" placeholder="搜尋商品名稱" />
@@ -327,14 +437,17 @@ onMounted(async () => {
             </CustomSelect>
           </div>
 
-          <button
-            class="inventory-clear-button"
-            type="button"
-            :disabled="!hasFiltersApplied"
-            @click="clearSearchFilters"
-          >
-            清除篩選
-          </button>
+          <div class="inventory-filter-actions">
+            <ColumnPicker
+              :options="productColumnOptions"
+              :has-custom="hasCustomProductColumns"
+              accent="#277867"
+              label="庫存列表顯示欄位"
+              @toggle="setProductColumnVisible"
+              @reset="resetProductColumns"
+            />
+            <AppButton v-if="hasFiltersApplied" pill icon="filterReset" label="清除篩選" @click="clearSearchFilters" />
+          </div>
         </section>
 
         <div class="inventory-tabs" role="tablist" aria-label="庫存活動模式">
@@ -390,20 +503,15 @@ onMounted(async () => {
                 :group="group"
                 :panel-id="getActivityPanelId(group)"
                 :collapsed="isActivityGroupCollapsed(group)"
-                :columns="productTableColumns"
-                :product-types="productTypes"
+                :columns="displayedProductColumns"
                 :format-currency="formatCurrency"
-                :get-cost-twd="getCostTwd"
-                :format-date-time="formatDateTime"
-                :strip-html="stripHtml"
-                :sanitize-html="sanitizeHtml"
                 :is-sort-active="isProductSortActive"
                 :get-sort-aria-sort="getProductSortAriaSort"
                 :get-sort-button-label="getProductSortButtonLabel"
                 :get-sort-indicator="getProductSortIndicator"
                 @toggle="toggleActivityGroup(group)"
                 @sort="toggleProductSort"
-                @open-note="openNoteDialog"
+                @view="openProductDetail"
                 @stock-in="openTransactionDialog($event, true)"
                 @stock-out="openTransactionDialog($event, false)"
                 @stock-history="openTransactionHistory"
@@ -414,13 +522,44 @@ onMounted(async () => {
       </PanelCard>
     </div>
 
-    <ActivityNoteDialog
-      v-if="isNoteDialogOpen"
-      tone="inventory"
-      :title="selectedNoteTitle"
-      :html="selectedNoteHtml"
-      @close="closeNoteDialog"
-    />
+    <ProductDetailDrawer
+      v-if="detailProduct"
+      :product="detailProduct"
+      :get-product-type-name="getProductTypeName"
+      :get-cost-twd="getCostTwd"
+      :format-currency="formatCurrency"
+      show-ordered-amount
+      :has-previous="hasPreviousProduct"
+      :has-next="hasNextProduct"
+      :position-label="productDetailPosition"
+      @close="closeProductDetail"
+      @previous="showPreviousProduct"
+      @next="showNextProduct"
+    >
+      <template #actions>
+        <button
+          class="drawer-action drawer-action--primary"
+          type="button"
+          title="進貨"
+          aria-label="進貨"
+          @click="stockInFromProductDetail"
+        >
+          <ActionIcon name="stockIn" />
+        </button>
+        <button class="drawer-action" type="button" title="出貨" aria-label="出貨" @click="stockOutFromProductDetail">
+          <ActionIcon name="stockOut" />
+        </button>
+        <button
+          class="drawer-action"
+          type="button"
+          title="異動明細"
+          aria-label="異動明細"
+          @click="stockHistoryFromProductDetail"
+        >
+          <ActionIcon name="history" />
+        </button>
+      </template>
+    </ProductDetailDrawer>
 
     <ProductStockTransactionDialog
       v-if="isTransactionDialogOpen && selectedTransactionProduct"
@@ -444,7 +583,20 @@ onMounted(async () => {
       :error-message="historyErrorMessage"
       :format-date-time="formatDateTime"
       :format-currency="formatCurrency"
+      :pending-delete="pendingDeleteTransaction"
+      :is-deleting="isDeletingTransaction"
+      :delete-error-message="deleteErrorMessage"
+      :editing-transaction="editingTransaction"
+      :edit-form="editForm"
+      :is-saving-edit="isSavingEdit"
+      :edit-error-message="editErrorMessage"
       @close="closeTransactionHistory"
+      @start-edit="startEditTransaction"
+      @cancel-edit="cancelEditTransaction"
+      @save-edit="saveEditTransaction"
+      @request-delete="requestDeleteTransaction"
+      @cancel-delete="cancelDeleteTransaction"
+      @confirm-delete="confirmDeleteTransaction"
     />
   </PageShell>
 </template>

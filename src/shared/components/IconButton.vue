@@ -1,4 +1,7 @@
 <script setup>
+import ActionIcon from '@/shared/components/ActionIcon.vue'
+
+// 視窗右上角的關閉鈕等只有圖示的按鈕；沒放內容時畫關閉（X）圖示。aria-label 也會當滑過提示。
 defineOptions({
   inheritAttrs: false,
 })
@@ -17,12 +20,13 @@ defineProps({
 
 <template>
   <button
+    :title="$attrs['aria-label']"
     v-bind="$attrs"
     class="icon-button"
     :class="`icon-button--${variant}`"
     :type="type"
   >
-    <slot />
+    <slot><ActionIcon name="close" /></slot>
   </button>
 </template>
 

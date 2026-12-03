@@ -75,3 +75,13 @@ button.table-sort-button.is-active .table-sort-icon,
 button.table-sort-button.is-active .sort-indicator {
   color: #111111 !important;
 }
+
+/* 從「欄位」選單打開、沒有專屬樣式的欄位（getColumnCellText）：太長的文字截斷，滑鼠移上去看全文 */
+.table-text-cell {
+  display: inline-block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}

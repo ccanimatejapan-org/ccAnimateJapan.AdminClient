@@ -31,8 +31,11 @@ export const createActivityProduct = (activityId, payload) =>
 export const updateActivityProduct = (activityId, payload) =>
   httpClient.post(`/api/activities/${activityId}/products/update`, payload)
 
-export const copyActivityProduct = (activityId, productId) =>
-  httpClient.post(`/api/activities/${activityId}/products/${productId}/copy`)
+// 現貨複製帶 payload { amount }（副本的初始庫存）；預購不帶 payload，送出空 body。
+export const copyActivityProduct = (activityId, productId, payload) =>
+  payload
+    ? httpClient.post(`/api/activities/${activityId}/products/${productId}/copy`, payload)
+    : httpClient.post(`/api/activities/${activityId}/products/${productId}/copy`)
 
 export const deleteActivityProduct = (activityId, productId) =>
   httpClient.post(`/api/activities/${activityId}/products/${productId}/delete`)

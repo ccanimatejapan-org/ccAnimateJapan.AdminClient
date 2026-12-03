@@ -182,7 +182,7 @@ const confirmImport = async () => {
           <h2 id="product-import-title">批次匯入商品</h2>
           <p class="dialog-subtitle">匯入到「{{ activityName || '目前活動' }}」，全部檢查通過後才會寫入</p>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" :disabled="isImporting" @click="close">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" :disabled="isImporting" @click="close" />
       </div>
 
       <ol class="import-steps" aria-label="匯入步驟">

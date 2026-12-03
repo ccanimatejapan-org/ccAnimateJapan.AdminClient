@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { resolveSelectedActivityId } from './orderActivitySelection.js'
+import { findOrderActivityTab, resolveSelectedActivityId } from './orderActivitySelection.js'
 
 const activities = [
   { activityId: 11, activityName: 'A' },
@@ -39,4 +39,25 @@ test('a refresh falls back to the first activity when nothing was selected', () 
 
 test('a refresh of an empty list selects nothing', () => {
   assert.equal(resolveSelectedActivityId([], 22, { preserveSelection: true }), '')
+})
+
+const activitiesByTab = {
+  incomplete: [{ activityId: 11 }],
+  closed: [{ activityId: 22 }, { activityId: 33 }],
+  completed: [{ activityId: 33 }],
+}
+
+test('findOrderActivityTab finds the workflow tab that lists the activity', () => {
+  assert.equal(findOrderActivityTab(activitiesByTab, 22, 'incomplete'), 'closed')
+  assert.equal(findOrderActivityTab(activitiesByTab, '11', 'closed'), 'incomplete')
+})
+
+test('findOrderActivityTab stays on the current tab when it lists the activity', () => {
+  assert.equal(findOrderActivityTab(activitiesByTab, 33, 'completed'), 'completed')
+})
+
+test('findOrderActivityTab returns null for unknown activities or missing data', () => {
+  assert.equal(findOrderActivityTab(activitiesByTab, 99, 'incomplete'), null)
+  assert.equal(findOrderActivityTab(activitiesByTab, '', 'incomplete'), null)
+  assert.equal(findOrderActivityTab(null, 11, 'incomplete'), null)
 })

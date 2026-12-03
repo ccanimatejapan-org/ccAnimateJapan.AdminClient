@@ -18,27 +18,7 @@ defineProps({
     type: Array,
     required: true,
   },
-  productTypes: {
-    type: Array,
-    default: () => [],
-  },
   formatCurrency: {
-    type: Function,
-    required: true,
-  },
-  getCostTwd: {
-    type: Function,
-    required: true,
-  },
-  formatDateTime: {
-    type: Function,
-    required: true,
-  },
-  stripHtml: {
-    type: Function,
-    required: true,
-  },
-  sanitizeHtml: {
     type: Function,
     required: true,
   },
@@ -63,7 +43,7 @@ defineProps({
 defineEmits([
   'toggle',
   'sort',
-  'open-note',
+  'view',
   'stock-in',
   'stock-out',
   'stock-history',
@@ -99,20 +79,14 @@ defineEmits([
         tone="inventory"
         :products="group.products"
         :columns="columns"
-        :product-types="productTypes"
         :format-currency="formatCurrency"
-        :get-cost-twd="getCostTwd"
-        :format-date-time="formatDateTime"
-        :strip-html="stripHtml"
-        :sanitize-html="sanitizeHtml"
         :is-sort-active="isSortActive"
         :get-sort-aria-sort="getSortAriaSort"
         :get-sort-button-label="getSortButtonLabel"
         :get-sort-indicator="getSortIndicator"
         show-stock-actions
-        show-ordered-amount
         @sort="$emit('sort', $event)"
-        @open-note="$emit('open-note', $event)"
+        @view="$emit('view', $event)"
         @stock-in="$emit('stock-in', $event)"
         @stock-out="$emit('stock-out', $event)"
         @stock-history="$emit('stock-history', $event)"

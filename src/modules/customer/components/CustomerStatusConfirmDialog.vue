@@ -19,7 +19,7 @@ const title = props.isDelete ? '停用顧客' : '恢復顧客'
     <section class="customer-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="customer-confirm-title">
       <div class="customer-confirm-heading">
         <h2 id="customer-confirm-title">{{ title }}</h2>
-        <IconButton variant="soft-close" aria-label="關閉" :disabled="isSaving" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" :disabled="isSaving" @click="$emit('close')" />
       </div>
       <p class="customer-confirm-copy">
         <template v-if="isDelete">確定停用「{{ getCustomerDisplayName(customer) }}」？停用後不會刪除歷史訂單，只是從使用中名單隱藏。</template>

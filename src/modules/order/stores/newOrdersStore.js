@@ -16,7 +16,7 @@ const groupCountByActivity = (orders) => {
   return counts
 }
 
-// 後台「未處理訂單」數的全域狀態：頁首標示與 Dashboard 訂單卡共用同一份計數。
+// 後台「未處理訂單」的全域狀態：側欄訂單徽章與訂單頁活動徽章共用同一份資料。
 // 由 DefaultLayout 在掛載/卸載時 startPolling / stopPolling（等同「登入中才輪詢」）。
 export const useNewOrdersStore = defineStore('newOrders', () => {
   // 目前未處理（OrderStatus = 顧客已下單）的訂單筆數

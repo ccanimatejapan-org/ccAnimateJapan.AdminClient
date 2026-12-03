@@ -2,7 +2,7 @@
 import IconButton from '@/shared/components/IconButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
 import { getCustomerDisplayName, getCustomerStatusLabel } from '@/modules/customer/utils/customerFilters'
-import { getOrderStatusLabel } from '@/modules/order/utils/orderStatuses'
+import OrderStatusChip from '@/modules/order/components/OrderStatusChip.vue'
 
 defineProps({
   detail: { type: Object, default: null },
@@ -27,7 +27,7 @@ defineEmits(['close', 'open-order'])
             </span>
           </div>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <div class="customer-detail-body">
@@ -98,7 +98,7 @@ defineEmits(['close', 'open-order'])
           >
             <span>#{{ order.id }}</span>
             <strong>{{ order.activityName || '—' }}</strong>
-            <span>{{ getOrderStatusLabel(order.orderStatus) }}</span>
+            <OrderStatusChip :status="order.orderStatus" />
             <b>{{ formatCurrency(order.grandTotal) }}</b>
           </button>
         </div>

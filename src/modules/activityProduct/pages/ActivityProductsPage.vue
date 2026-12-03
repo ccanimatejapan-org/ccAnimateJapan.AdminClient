@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { getActivityById } from '@/modules/activity/api/activityApi'
 import {
   downloadActivityProductsPdf,
@@ -10,25 +10,30 @@ import {
 import CountBadge from '@/shared/components/CountBadge.vue'
 import PageShell from '@/shared/components/PageShell.vue'
 import PanelCard from '@/shared/components/PanelCard.vue'
-import ActivityNoteDialog from '@/shared/components/ActivityNoteDialog.vue'
 import CustomSelect from '@/shared/components/CustomSelect.vue'
 import ProductFormDialog from '@/modules/activityProduct/components/ProductFormDialog.vue'
 import ProductDeleteConfirmDialog from '@/modules/activityProduct/components/ProductDeleteConfirmDialog.vue'
+import ProductCopyDialog from '@/modules/activityProduct/components/ProductCopyDialog.vue'
 import ProductImportDialog from '@/modules/activityProduct/components/ProductImportDialog.vue'
+import ActivitySectionTabs from '@/modules/activityProduct/components/ActivitySectionTabs.vue'
 import ProductTable from '@/shared/components/ProductTable.vue'
+import ProductDetailDrawer from '@/shared/components/ProductDetailDrawer.vue'
+import ActionIcon from '@/shared/components/ActionIcon.vue'
 import AppButton from '@/shared/components/AppButton.vue'
-import IconButton from '@/shared/components/IconButton.vue'
+import AppBreadcrumbs from '@/shared/components/AppBreadcrumbs.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
+import { ROUTE_NAMES } from '@/shared/constants/routes'
 import { useTableSort } from '@/shared/composables/useTableSort'
 import { useTablePagination } from '@/shared/composables/useTablePagination'
-import { useNoteDialog } from '@/shared/composables/useNoteDialog'
+import { useDetailDrawer } from '@/shared/composables/useDetailDrawer'
 import { useConfirmDialog } from '@/shared/composables/useConfirmDialog'
 import { useDialogScrollLock } from '@/shared/composables/useDialogScrollLock'
+import { useColumnPreferences } from '@/shared/composables/useColumnPreferences'
+import ColumnPicker from '@/shared/components/ColumnPicker.vue'
 import { useActivityRateDefaults } from '@/modules/activityProduct/composables/useActivityRateDefaults'
 import { useProductForm } from '@/modules/activityProduct/composables/useProductForm'
 import { getAdminToken } from '@/shared/stores/authSession'
-import { sanitizeHtml, stripHtml } from '@/shared/utils/html'
-import { formatDateTime } from '@/shared/utils/format'
+import { stripHtml } from '@/shared/utils/html'
 import { triggerBlobDownload } from '@/shared/utils/download'
 import { IMPORT_OUTCOME_UNKNOWN_MESSAGE } from '@/modules/activityProduct/utils/productImport'
 import {
@@ -44,29 +49,9 @@ import {
 } from '@/modules/activityProduct/utils/productMapper'
 import { createProductTableColumns } from '@/modules/activityProduct/utils/productTableColumns'
 import { createProductTypeNameGetter, getCostTwd } from '@/modules/activityProduct/utils/productPricing'
+import { NAV_ICON_PATHS } from '@/shared/constants/navigation'
 
 const route = useRoute()
-const router = useRouter()
-const plusIconPaths = [
-  'M12 5v14',
-  'M5 12h14',
-]
-const productTitleIconPaths = [
-  'M12 3 21 8l-9 5-9-5 9-5Z',
-  'M3 8v8l9 5 9-5V8',
-  'M12 13v8',
-]
-const importIconPaths = [
-  'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z',
-  'M14 3v5h5',
-  'M12 18v-6',
-  'm9 15 3-3 3 3',
-]
-const downloadIconPaths = [
-  'M12 3v11',
-  'm7 10 5 5 5-5',
-  'M5 16v4h14v-4',
-]
 
 const activityId = computed(() => Number(route.params.activityId))
 const selectedActivity = ref(null)
@@ -76,6 +61,12 @@ const activityKindText = computed(() =>
 )
 const isSpotActivity = computed(() => selectedActivity.value?.isPreOrder === false)
 const isPreOrderActivity = computed(() => selectedActivity.value?.isPreOrder === true)
+
+const breadcrumbItems = computed(() => [
+  { label: '首頁', to: { name: ROUTE_NAMES.DASHBOARD } },
+  { label: '活動與商品', to: { name: ROUTE_NAMES.ACTIVITY } },
+  { label: `${activityName.value}・商品管理` },
+])
 
 const products = ref([])
 const isLoading = ref(false)
@@ -115,6 +106,9 @@ const {
   isDialogOpen,
   isSaving,
   isDeleting,
+  copyingProductId,
+  copyDialogProduct,
+  copyDialogError,
   canSaveProduct,
   imageUpload,
   getDefaultProductTypeId,
@@ -123,6 +117,8 @@ const {
   closeDialog,
   saveProduct,
   copyProduct,
+  confirmCopyProduct,
+  closeCopyDialog,
   deleteEditingProduct,
 } = useProductForm({
   activityId,
@@ -148,14 +144,6 @@ const {
   removeNew: removeNewProductImage,
 } = imageUpload
 
-const {
-  isNoteDialogOpen,
-  selectedNoteHtml,
-  selectedNoteTitle,
-  openNoteDialog,
-  closeNoteDialog,
-} = useNoteDialog({ getNoteTitle: (item) => item?.name || '商品備註' })
-
 const isImportDialogOpen = ref(false)
 
 const openImportDialog = () => {
@@ -180,11 +168,6 @@ const handleImportOutcomeUnknown = async () => {
     : IMPORT_OUTCOME_UNKNOWN_MESSAGE
 }
 
-const isAnyDialogOpen = computed(
-  () => isDialogOpen.value || isNoteDialogOpen.value || isDeleteConfirmDialogOpen.value || isImportDialogOpen.value,
-)
-useDialogScrollLock(isAnyDialogOpen)
-
 const formatCurrency = (value, prefix) => `${prefix} ${toNumber(value).toLocaleString()}`
 
 const getProductTypeName = createProductTypeNameGetter(productTypes)
@@ -194,6 +177,15 @@ const productTableColumns = createProductTableColumns({
   getCostTwd,
   stripHtml,
 })
+
+// 「欄位」選單自選的顯示欄位（記在瀏覽器）；排序仍用 productTableColumns
+const {
+  columns: displayedProductColumns,
+  columnOptions: productColumnOptions,
+  hasCustomColumns: hasCustomProductColumns,
+  setColumnVisible: setProductColumnVisible,
+  resetColumns: resetProductColumns,
+} = useColumnPreferences('cc-admin:columns:activity-products', productTableColumns)
 
 const filteredProducts = computed(() =>
   products.value.filter((product) => matchesProductFilters(product, searchFilters)),
@@ -210,6 +202,41 @@ const {
   key: 'updatedAt',
   direction: 'desc',
 })
+
+// 點商品名稱開詳細資料；上一筆 / 下一筆依目前篩選 + 排序後的完整清單（可跨頁）
+const {
+  selectedItem: detailProduct,
+  isDetailOpen: isProductDetailOpen,
+  hasPrevious: hasPreviousProduct,
+  hasNext: hasNextProduct,
+  positionLabel: productDetailPosition,
+  openDetail: openProductDetail,
+  closeDetail: closeProductDetail,
+  showPrevious: showPreviousProduct,
+  showNext: showNextProduct,
+} = useDetailDrawer(sortedProducts)
+
+// 抽屜裡的按鈕：先關抽屜再開表單 / 複製視窗，避免兩層疊在一起
+const editFromProductDetail = () => {
+  const product = detailProduct.value
+  closeProductDetail()
+  if (product) openEditDialog(product)
+}
+const copyFromProductDetail = () => {
+  const product = detailProduct.value
+  closeProductDetail()
+  if (product) copyProduct(product)
+}
+
+const isAnyDialogOpen = computed(
+  () =>
+    isDialogOpen.value ||
+    isProductDetailOpen.value ||
+    isDeleteConfirmDialogOpen.value ||
+    isImportDialogOpen.value ||
+    Boolean(copyDialogProduct.value),
+)
+useDialogScrollLock(isAnyDialogOpen)
 
 const hasFiltersApplied = computed(() => hasActiveProductFilters(searchFilters))
 const filteredProductsCount = computed(() => filteredProducts.value.length)
@@ -435,9 +462,14 @@ watch(
     <MessageBlock v-if="statusMessage" tone="success" module="product">{{ statusMessage }}</MessageBlock>
     <MessageBlock v-if="errorMessage && !isDialogOpen">{{ errorMessage }}</MessageBlock>
 
-    <div class="product-page-toolbar">
-      <AppButton pill @click="router.back()">回活動頁</AppButton>
-    </div>
+    <!-- 麵包屑用路由組出上層連結，不依賴瀏覽器上一頁（從書籤 / 新分頁進來也回得去） -->
+    <AppBreadcrumbs :items="breadcrumbItems" />
+
+    <ActivitySectionTabs
+      v-if="activityId"
+      :activity-id="activityId"
+      :product-count="isLoading ? null : products.length"
+    />
 
     <PanelCard accent>
       <div class="activity-panel-heading">
@@ -475,66 +507,34 @@ watch(
             </div>
             <span class="management-title-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24">
-                <path
-                  v-for="path in productTitleIconPaths"
-                  :key="path"
-                  :d="path"
-                />
+                <path v-for="path in NAV_ICON_PATHS.inventory" :key="path" :d="path" />
               </svg>
             </span>
             <h1>商品管理</h1>
           </div>
         </div>
 
+        <!-- 按鈕只放圖示（名稱在滑過提示）；主要動作「新增商品」實心（商品綠）放最右邊 -->
         <div class="activity-panel-actions">
-          <IconButton
-            class="product-toolbar-icon product-toolbar-icon--download"
-            variant="table"
-            :disabled="isDownloadingPdf"
-            :aria-label="isDownloadingPdf ? 'PDF 下載中' : '下載商品 PDF'"
-            :title="isDownloadingPdf ? 'PDF 下載中' : '下載商品 PDF'"
-            @click="downloadProductsPdf"
-          >
-            <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                v-for="path in downloadIconPaths"
-                :key="path"
-                :d="path"
-              />
-            </svg>
-          </IconButton>
-          <IconButton
-            v-if="isPreOrderActivity"
-            class="product-toolbar-icon product-toolbar-icon--import"
-            variant="table"
-            aria-label="批次匯入商品"
-            title="批次匯入商品"
-            @click="openImportDialog"
-          >
-            <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                v-for="path in importIconPaths"
-                :key="path"
-                :d="path"
-              />
-            </svg>
-          </IconButton>
-          <IconButton
-            class="product-toolbar-icon product-toolbar-icon--create"
-            variant="table"
-            aria-label="新增商品"
-            title="新增商品"
-            @click="openCreateDialog"
-          >
-            <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                v-for="path in plusIconPaths"
-                :key="path"
-                :d="path"
-              />
-            </svg>
-          </IconButton>
           <CountBadge tone="product">{{ totalProductsLabel }}</CountBadge>
+          <AppButton
+            pill
+            icon="download"
+            :label="isDownloadingPdf ? 'PDF 下載中…' : '下載 PDF'"
+            :disabled="isDownloadingPdf"
+            :aria-busy="isDownloadingPdf"
+            @click="downloadProductsPdf"
+          />
+          <AppButton v-if="isPreOrderActivity" pill icon="upload" label="批次匯入" @click="openImportDialog" />
+          <AppButton
+            pill
+            elevated
+            variant="primary"
+            class="product-create-button"
+            icon="plus"
+            label="新增商品"
+            @click="openCreateDialog"
+          />
         </div>
       </div>
 
@@ -609,29 +609,30 @@ watch(
           <div class="activity-filter-summary">
             {{ hasFiltersApplied ? `目前顯示 ${filteredProductsCount} 筆` : '顯示全部商品' }}
           </div>
-          <AppButton pill :disabled="!hasFiltersApplied" @click="clearSearchFilters">
-            清除篩選
-          </AppButton>
+          <ColumnPicker
+            :options="productColumnOptions"
+            :has-custom="hasCustomProductColumns"
+            accent="#277867"
+            label="商品列表顯示欄位"
+            @toggle="setProductColumnVisible"
+            @reset="resetProductColumns"
+          />
+          <AppButton v-if="hasFiltersApplied" pill icon="filterReset" label="清除篩選" @click="clearSearchFilters" />
         </div>
       </section>
 
       <ProductTable
         tone="product"
         :products="paginatedProducts"
-        :columns="productTableColumns"
-        :product-types="productTypes"
+        :columns="displayedProductColumns"
         :is-loading="isLoading"
         :format-currency="formatCurrency"
-        :get-cost-twd="getCostTwd"
-        :format-date-time="formatDateTime"
-        :strip-html="stripHtml"
-        :sanitize-html="sanitizeHtml"
         :is-sort-active="isProductSortActive"
         :get-sort-aria-sort="getProductSortAriaSort"
         :get-sort-button-label="getProductSortButtonLabel"
         :get-sort-indicator="getProductSortIndicator"
         @sort="toggleProductSort"
-        @open-note="openNoteDialog"
+        @view="openProductDetail"
         @edit="openEditDialog"
         @copy="copyProduct"
       />
@@ -660,13 +661,23 @@ watch(
             </CustomSelect>
           </div>
 
-          <AppButton pill :disabled="page <= 1" @click="goToPreviousPage">
-            上一頁
-          </AppButton>
+          <AppButton
+            pill
+            icon="chevronLeft"
+            label="上一頁"
+            :class="{ 'is-unavailable': page <= 1 }"
+            :disabled="page <= 1"
+            @click="goToPreviousPage"
+          />
           <span class="activity-page-indicator">{{ page }} / {{ totalPages }}</span>
-          <AppButton pill :disabled="page >= totalPages" @click="goToNextPage">
-            下一頁
-          </AppButton>
+          <AppButton
+            pill
+            icon="chevronRight"
+            label="下一頁"
+            :class="{ 'is-unavailable': page >= totalPages }"
+            :disabled="page >= totalPages"
+            @click="goToNextPage"
+          />
         </div>
       </div>
     </PanelCard>
@@ -713,13 +724,43 @@ watch(
       @confirm="resolveDeleteConfirm(true)"
     />
 
-    <ActivityNoteDialog
-      v-if="isNoteDialogOpen"
-      tone="product"
-      :title="selectedNoteTitle"
-      :html="selectedNoteHtml"
-      @close="closeNoteDialog"
+    <ProductCopyDialog
+      v-if="copyDialogProduct"
+      :product="copyDialogProduct"
+      :is-copying="Boolean(copyingProductId)"
+      :error-message="copyDialogError"
+      @close="closeCopyDialog"
+      @confirm="confirmCopyProduct"
     />
+
+    <ProductDetailDrawer
+      v-if="detailProduct"
+      :product="detailProduct"
+      :get-product-type-name="getProductTypeName"
+      :get-cost-twd="getCostTwd"
+      :format-currency="formatCurrency"
+      :has-previous="hasPreviousProduct"
+      :has-next="hasNextProduct"
+      :position-label="productDetailPosition"
+      @close="closeProductDetail"
+      @previous="showPreviousProduct"
+      @next="showNextProduct"
+    >
+      <template #actions>
+        <button
+          class="drawer-action drawer-action--primary"
+          type="button"
+          title="編輯商品"
+          aria-label="編輯商品"
+          @click="editFromProductDetail"
+        >
+          <ActionIcon name="edit" />
+        </button>
+        <button class="drawer-action" type="button" title="複製商品" aria-label="複製商品" @click="copyFromProductDetail">
+          <ActionIcon name="copy" />
+        </button>
+      </template>
+    </ProductDetailDrawer>
   </PageShell>
 </template>
 

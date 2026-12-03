@@ -24,7 +24,7 @@ defineEmits(['close', 'confirm'])
         <div>
           <h2 id="delete-dialog-title">確認刪除活動</h2>
         </div>
-        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')">×</IconButton>
+        <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
       <p class="delete-dialog-copy">

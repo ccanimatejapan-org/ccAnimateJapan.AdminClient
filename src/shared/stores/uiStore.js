@@ -1,5 +1,6 @@
 import { acceptHMRUpdate, defineStore } from 'pinia'
 import { ref } from 'vue'
+import { addServerErrorReport } from '@/shared/api/serverErrorReport'
 
 // 進行中的請求出現多久後才真正顯示遮罩（避免極快請求閃一下）
 const SHOW_DELAY_MS = 200
@@ -70,7 +71,18 @@ export const useUiStore = defineStore('ui', () => {
     }, remaining)
   }
 
-  return { isLoading, beginLoading, endLoading }
+  // 全域錯誤彈窗（ServerErrorDialog）：httpClient 遇到伺服器端錯誤時加入，使用者按「我知道了」清空。
+  const serverErrors = ref([])
+
+  const reportServerError = (report) => {
+    serverErrors.value = addServerErrorReport(serverErrors.value, report)
+  }
+
+  const dismissServerErrors = () => {
+    serverErrors.value = []
+  }
+
+  return { isLoading, beginLoading, endLoading, serverErrors, reportServerError, dismissServerErrors }
 })
 
 // 讓 store 於開發時支援熱替換，避免改動 store 後舊實例殘留（狀態形狀不同）而報錯

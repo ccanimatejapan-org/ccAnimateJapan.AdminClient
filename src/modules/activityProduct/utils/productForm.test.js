@@ -6,6 +6,8 @@ import {
   createEmptyProductForm,
   getProductLimitError,
   getSaleRateFromProduct,
+  getSpotAmountError,
+  getSpotCopyAmountError,
 } from './productForm.js'
 
 const makeForm = (overrides = {}) => ({
@@ -28,7 +30,7 @@ test('createEmptyProductForm produces the expected defaults', () => {
     rate: 0.202,
     saleRate: 0.225,
     price: 0,
-    amount: 0,
+    amount: '',
     isOutStock: false,
     productTypeId: 1,
     info: '',
@@ -113,4 +115,31 @@ test('getProductLimitError names the field that is above the limit', () => {
 
 test('getProductLimitError ignores the amount unless it is being created for a spot activity', () => {
   assert.equal(getProductLimitError(makeForm({ amount: 999_999_999 })), '')
+})
+
+test('getSpotAmountError accepts integers >= 1', () => {
+  for (const amount of [1, 5, 100000]) {
+    assert.equal(getSpotAmountError(amount), '', `amount ${amount}`)
+  }
+})
+
+test('getSpotAmountError rejects blank, zero, negative, decimal and non-numeric amounts', () => {
+  for (const amount of [0, -1, 1.5, '', 'abc', null, undefined]) {
+    assert.equal(getSpotAmountError(amount), '現貨商品數量必須是大於 0 的整數。', `amount ${amount}`)
+  }
+})
+
+test('getSpotCopyAmountError accepts integers from 1 up to the stock limit', () => {
+  assert.equal(getSpotCopyAmountError(1), '')
+  assert.equal(getSpotCopyAmountError(100000), '')
+})
+
+test('getSpotCopyAmountError rejects blank, zero, negative, fractional and missing amounts', () => {
+  for (const amount of ['', 0, -1, 1.5, null]) {
+    assert.equal(getSpotCopyAmountError(amount), '現貨商品數量必須是大於 0 的整數。', `amount: ${amount}`)
+  }
+})
+
+test('getSpotCopyAmountError rejects amounts above the stock limit', () => {
+  assert.match(getSpotCopyAmountError(100001), /不可超過/)
 })

@@ -61,29 +61,6 @@
   gap: 8px;
 }
 
-.activity-toolbar-icon.activity-toolbar-icon--create {
-  border-color: #b84d55;
-  background: #b84d55;
-  color: #ffffff;
-}
-
-.activity-toolbar-icon.activity-toolbar-icon--create:hover:not(:disabled) {
-  border-color: #9d3e46;
-  background: #9d3e46;
-  color: #ffffff;
-}
-
-.activity-toolbar-icon.activity-toolbar-icon--trash {
-  border-color: #d6dde3;
-  background: #eef1f3;
-  color: #4b5563;
-}
-
-.activity-toolbar-icon.activity-toolbar-icon--trash:hover:not(:disabled) {
-  border-color: #b9c2ca;
-  background: #e2e7ea;
-  color: #374151;
-}
 
 .activity-filter-panel {
   display: grid;
@@ -248,16 +225,6 @@
   text-align: center;
 }
 
-.table-button-svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.9;
-}
-
 .activity-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -327,8 +294,7 @@
 
   .activity-panel-actions {
     width: 100%;
-    align-items: stretch;
-    flex-direction: column;
+    justify-content: flex-start;
   }
 
   .activity-filter-grid {

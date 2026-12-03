@@ -10,14 +10,16 @@ const emptyPage = (page, pageSize) => ({
   counts: { all: 0, withOrders: 0, noOrders: 0, deleted: 0 },
 })
 
+// silent：全域搜尋邊打邊查時不顯示全域 loading 遮罩。
 export const listCustomers = async ({
   page = 1,
   pageSize = 30,
   keyword = '',
   status = '',
+  silent = false,
 } = {}) => {
   const query = toQueryString({ page, pageSize, keyword, status })
-  const response = await httpClient.get(`/api/customers${query}`)
+  const response = await httpClient.get(`/api/customers${query}`, { silent })
   return response?.data || emptyPage(page, pageSize)
 }
 

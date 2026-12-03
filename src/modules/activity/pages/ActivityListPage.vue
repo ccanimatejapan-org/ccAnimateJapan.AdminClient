@@ -1,9 +1,9 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ActivityDeleteConfirmDialog from '@/modules/activity/components/ActivityDeleteConfirmDialog.vue'
+import ActivityDetailDrawer from '@/modules/activity/components/ActivityDetailDrawer.vue'
 import ActivityFormDialog from '@/modules/activity/components/ActivityFormDialog.vue'
-import ActivityNoteDialog from '@/shared/components/ActivityNoteDialog.vue'
 import ActivityTable from '@/modules/activity/components/ActivityTable.vue'
 import ActivityTrashDialog from '@/modules/activity/components/ActivityTrashDialog.vue'
 import CustomSelect from '@/shared/components/CustomSelect.vue'
@@ -12,8 +12,9 @@ import CountBadge from '@/shared/components/CountBadge.vue'
 import PageShell from '@/shared/components/PageShell.vue'
 import PanelCard from '@/shared/components/PanelCard.vue'
 import AppButton from '@/shared/components/AppButton.vue'
-import IconButton from '@/shared/components/IconButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
+import ColumnPicker from '@/shared/components/ColumnPicker.vue'
+import { useColumnPreferences } from '@/shared/composables/useColumnPreferences'
 import { useActivityCrud } from '@/modules/activity/composables/useActivityCrud'
 import { useActivityForm } from '@/modules/activity/composables/useActivityForm'
 import { useActivityFilters } from '@/modules/activity/composables/useActivityFilters'
@@ -23,55 +24,20 @@ import { activityStatusOptions } from '@/modules/activity/utils/activityMapper'
 import {
   getActivityListTabs,
   filterActivitiesByActivityListTab,
+  findActivityListTabKey,
   DEFAULT_ACTIVITY_LIST_TAB_KEY,
 } from '@/modules/activity/utils/activityListTabs'
 import { useConfirmDialog } from '@/shared/composables/useConfirmDialog'
-import { useNoteDialog } from '@/shared/composables/useNoteDialog'
+import { useDetailDrawer } from '@/shared/composables/useDetailDrawer'
 import { useDialogScrollLock } from '@/shared/composables/useDialogScrollLock'
 import { useTableSort } from '@/shared/composables/useTableSort'
 import { useTablePagination } from '@/shared/composables/useTablePagination'
+import { NAV_ICON_PATHS } from '@/shared/constants/navigation'
 import { copyTextToClipboard } from '@/shared/utils/clipboard'
 import { sanitizeHtml, stripHtml } from '@/shared/utils/html'
 
+const route = useRoute()
 const router = useRouter()
-const trashIconPaths = [
-  'M9 3h6',
-  'M4 7h16',
-  'M6 7l1 14h10l1-14',
-  'M10 11v6',
-  'M14 11v6',
-]
-const plusIconPaths = [
-  'M12 5v14',
-  'M5 12h14',
-]
-const activityTitleIconPaths = [
-  'M8 3v4',
-  'M16 3v4',
-  'M4 9h16',
-  'M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z',
-]
-const editIconPaths = [
-  'M12 20h9',
-  'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5Z',
-]
-const copyIconPaths = [
-  'M8 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z',
-  'M5 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
-]
-const formLinkIconPaths = [
-  'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71',
-  'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
-  'M8 12h8',
-]
-const productIconPaths = [
-  'M5 10h14',
-  'M6 10l1.2-5h9.6L18 10',
-  'M7 10v10h10V10',
-  'M10 20v-6h4v6',
-  'M9 5V3h6v2',
-  'M8 13h8',
-]
 const pageSizeOptions = [30, 50, 100]
 
 const {
@@ -106,14 +72,6 @@ const {
   deleteActivity,
   restoreActivity,
 } = useActivityCrud({ requestConfirm })
-
-const {
-  isNoteDialogOpen,
-  selectedNoteHtml,
-  selectedNoteTitle,
-  openNoteDialog,
-  closeNoteDialog,
-} = useNoteDialog()
 
 const {
   searchFilters,
@@ -208,6 +166,15 @@ const activityTableColumns = createActivityTableColumns({
   stripHtml,
 })
 
+// 「欄位」選單自選的顯示欄位（記在瀏覽器）；排序仍用 activityTableColumns
+const {
+  columns: displayedActivityColumns,
+  columnOptions: activityColumnOptions,
+  hasCustomColumns: hasCustomActivityColumns,
+  setColumnVisible: setActivityColumnVisible,
+  resetColumns: resetActivityColumns,
+} = useColumnPreferences('cc-admin:columns:activities', activityTableColumns)
+
 const activeActivityListTabKey = ref(DEFAULT_ACTIVITY_LIST_TAB_KEY)
 const activityTabButtons = ref([])
 const activityTabs = computed(() =>
@@ -249,6 +216,25 @@ const {
   goToPreviousPage,
   goToNextPage,
 } = useTablePagination(sortedCurrentTabActivities, { pageSizeOptions })
+
+// 點活動名稱開右側詳細資料；上一筆 / 下一筆依目前分頁籤的排序結果（跨頁）
+const {
+  selectedItem: detailActivity,
+  isDetailOpen: isActivityDetailOpen,
+  hasPrevious: hasPreviousDetailActivity,
+  hasNext: hasNextDetailActivity,
+  positionLabel: detailActivityPositionLabel,
+  openDetail: openActivityDetail,
+  closeDetail: closeActivityDetail,
+  showPrevious: showPreviousDetailActivity,
+  showNext: showNextDetailActivity,
+} = useDetailDrawer(sortedCurrentTabActivities)
+
+// 抽屜裡的按鈕：先關抽屜再做事，避免抽屜和表單視窗疊在一起
+const runFromActivityDetail = (action) => (activity) => {
+  closeActivityDetail()
+  action(activity)
+}
 
 const paginationSummary = computed(() => {
   if (isLoading.value) return '正在讀取活動資料...'
@@ -351,21 +337,58 @@ const openProductManagement = (activity) => {
   })
 }
 
+const editFromActivityDetail = runFromActivityDetail(openEditDialog)
+const copyFromActivityDetail = runFromActivityDetail(openCopyDialog)
+const copyFormLinkFromActivityDetail = runFromActivityDetail(copyActivityFormLink)
+const manageProductsFromActivityDetail = runFromActivityDetail(openProductManagement)
+
 const isAnyDialogOpen = computed(
   () =>
     isDialogOpen.value ||
     isTrashDialogOpen.value ||
-    isNoteDialogOpen.value ||
+    isActivityDetailOpen.value ||
     isDeleteConfirmDialogOpen.value,
 )
 
 useDialogScrollLock(isAnyDialogOpen)
 
-onMounted(() => {
-  loadActivities()
+// 網址帶 ?activityId=（從商品管理頁的「活動資訊」頁籤進來）：切到該活動所在的分頁籤並打開詳細資料，
+// 被搜尋條件篩掉時先清掉條件；處理完把參數從網址拿掉，重新整理或關掉抽屜後不會再跳出來。
+const openActivityFromRoute = () => {
+  const activityId = Number(route.query.activityId)
+  if (!activityId) return
+
+  if (!findActivityListTabKey(filteredActivities.value, activityId)
+    && findActivityListTabKey(activities.value, activityId)) {
+    clearSearchFilters()
+  }
+
+  const tabKey = findActivityListTabKey(filteredActivities.value, activityId)
+  if (tabKey) {
+    activeActivityListTabKey.value = tabKey
+    page.value = 1
+    openActivityDetail({ id: activityId })
+  } else if (!errorMessage.value) {
+    errorMessage.value = `找不到活動 #${activityId}（可能已刪除）。`
+  }
+
+  const { activityId: _removed, ...restQuery } = route.query
+  router.replace({ query: restQuery })
+}
+
+onMounted(async () => {
   loadActivityTypes()
   loadAnimateTypes()
+  await loadActivities()
+  openActivityFromRoute()
 })
+
+watch(
+  () => route.query.activityId,
+  (activityId) => {
+    if (activityId && !isLoading.value) openActivityFromRoute()
+  },
+)
 
 watch(
   searchFilters,
@@ -387,50 +410,24 @@ watch(
           <div class="activity-title-row">
             <span class="management-title-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24">
-                <path
-                  v-for="path in activityTitleIconPaths"
-                  :key="path"
-                  :d="path"
-                />
+                <path v-for="path in NAV_ICON_PATHS.calendar" :key="path" :d="path" />
               </svg>
             </span>
             <h1>活動管理</h1>
           </div>
         </div>
 
+        <!-- 按鈕只放圖示（名稱在滑過提示）；主要動作「新增活動」實心放最右邊 -->
         <div class="activity-panel-actions">
-          <IconButton
-            class="activity-toolbar-icon activity-toolbar-icon--create"
-            variant="table"
-            aria-label="新增活動"
-            title="新增活動"
-            @click="openCreateDialog"
-          >
-            <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                v-for="path in plusIconPaths"
-                :key="path"
-                :d="path"
-              />
-            </svg>
-          </IconButton>
-          <IconButton
-            class="activity-toolbar-icon activity-toolbar-icon--trash"
-            variant="table"
-            :disabled="isLoadingDeletedActivities"
-            aria-label="垃圾桶"
-            title="垃圾桶"
-            @click="openTrashDialog"
-          >
-            <svg class="table-button-svg" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                v-for="path in trashIconPaths"
-                :key="path"
-                :d="path"
-              />
-            </svg>
-          </IconButton>
           <CountBadge tone="activity">{{ totalActivitiesLabel }}</CountBadge>
+          <AppButton
+            pill
+            icon="trash"
+            label="垃圾桶"
+            :disabled="isLoadingDeletedActivities"
+            @click="openTrashDialog"
+          />
+          <AppButton pill elevated variant="primary" icon="plus" label="新增活動" @click="openCreateDialog" />
         </div>
       </div>
 
@@ -551,9 +548,15 @@ watch(
           <div class="activity-filter-summary">
             {{ hasFiltersApplied ? `篩選後 ${filteredActivitiesCount} 筆` : '顯示全部活動' }}
           </div>
-          <AppButton pill :disabled="!hasFiltersApplied" @click="clearSearchFilters">
-            清除條件
-          </AppButton>
+          <ColumnPicker
+            :options="activityColumnOptions"
+            :has-custom="hasCustomActivityColumns"
+            accent="#b84d55"
+            label="活動列表顯示欄位"
+            @toggle="setActivityColumnVisible"
+            @reset="resetActivityColumns"
+          />
+          <AppButton v-if="hasFiltersApplied" pill icon="filterReset" label="清除條件" @click="clearSearchFilters" />
         </div>
       </section>
 
@@ -591,23 +594,15 @@ watch(
         <template v-if="tab.isActive">
           <ActivityTable
             :activities="paginatedActivities"
-            :columns="activityTableColumns"
+            :columns="displayedActivityColumns"
             :is-loading="isLoading"
             :empty-text="tab.emptyText"
-            :edit-icon-paths="editIconPaths"
-            :copy-icon-paths="copyIconPaths"
-            :form-link-icon-paths="formLinkIconPaths"
-            :product-icon-paths="productIconPaths"
-            :get-activity-type-name="getActivityTypeName"
-            :get-animate-type-name="getAnimateTypeName"
-            :strip-html="stripHtml"
-            :sanitize-html="sanitizeHtml"
             :is-sort-active="isActivitySortActive"
             :get-sort-aria-sort="getActivitySortAriaSort"
             :get-sort-button-label="getActivitySortButtonLabel"
             :get-sort-indicator="getActivitySortIndicator"
             @sort="toggleActivitySort"
-            @open-note="openNoteDialog"
+            @view="openActivityDetail"
             @edit="openEditDialog"
             @copy="openCopyDialog"
             @copy-form-link="copyActivityFormLink"
@@ -637,13 +632,23 @@ watch(
                 </CustomSelect>
               </div>
 
-              <AppButton pill :disabled="page <= 1" @click="goToPreviousPage">
-                上一頁
-              </AppButton>
+              <AppButton
+                pill
+                icon="chevronLeft"
+                label="上一頁"
+                :class="{ 'is-unavailable': page <= 1 }"
+                :disabled="page <= 1"
+                @click="goToPreviousPage"
+              />
               <span class="activity-page-indicator">{{ page }} / {{ totalPages }}</span>
-              <AppButton pill :disabled="page >= totalPages" @click="goToNextPage">
-                下一頁
-              </AppButton>
+              <AppButton
+                pill
+                icon="chevronRight"
+                label="下一頁"
+                :class="{ 'is-unavailable': page >= totalPages }"
+                :disabled="page >= totalPages"
+                @click="goToNextPage"
+              />
             </div>
           </div>
         </template>
@@ -703,11 +708,23 @@ watch(
       @restore="restoreActivity"
     />
 
-    <ActivityNoteDialog
-      v-if="isNoteDialogOpen"
-      :title="selectedNoteTitle"
-      :html="selectedNoteHtml"
-      @close="closeNoteDialog"
+    <ActivityDetailDrawer
+      v-if="detailActivity"
+      :activity="detailActivity"
+      :get-activity-type-name="getActivityTypeName"
+      :get-animate-type-name="getAnimateTypeName"
+      :sanitize-html="sanitizeHtml"
+      :strip-html="stripHtml"
+      :has-previous="hasPreviousDetailActivity"
+      :has-next="hasNextDetailActivity"
+      :position-label="detailActivityPositionLabel"
+      @close="closeActivityDetail"
+      @previous="showPreviousDetailActivity"
+      @next="showNextDetailActivity"
+      @edit="editFromActivityDetail"
+      @copy="copyFromActivityDetail"
+      @copy-form-link="copyFormLinkFromActivityDetail"
+      @manage-products="manageProductsFromActivityDetail"
     />
 
     <ActivityDeleteConfirmDialog

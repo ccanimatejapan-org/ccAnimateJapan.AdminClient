@@ -91,3 +91,16 @@ export const filterActivitiesByActivityListTab = (activities = [], tabKey) => {
     statusSet.has(toStatusNumber(activity)),
   )
 }
+
+// 網址帶 activityId 進來（例如從商品管理的「活動資訊」頁籤）時，找出該活動屬於哪個分頁籤；
+// 找不到活動或狀態不屬於任何分頁籤時回 null。
+export const findActivityListTabKey = (activities = [], activityId) => {
+  const id = Number(activityId)
+  if (!id) return null
+
+  const activity = (activities || []).find((item) => Number(item?.id) === id)
+  if (!activity) return null
+
+  const status = toStatusNumber(activity)
+  return activityListTabs.find((tab) => tab.statusSet.includes(status))?.key || null
+}

@@ -1,9 +1,22 @@
 <script setup>
+import { computed, useSlots } from 'vue'
+import ActionIcon from '@/shared/components/ActionIcon.vue'
+
 defineOptions({
   inheritAttrs: false,
 })
 
-defineProps({
+// 給 icon（shared/constants/actionIcons.js 的名稱）就畫圖示；沒有放文字（default slot）時是只有圖示的方形按鈕，
+// label 會變成 title（滑過提示）與 aria-label，一定要給。
+const props = defineProps({
+  icon: {
+    type: String,
+    default: '',
+  },
+  label: {
+    type: String,
+    default: '',
+  },
   type: {
     type: String,
     default: 'button',
@@ -25,10 +38,16 @@ defineProps({
     default: false,
   },
 })
+
+const slots = useSlots()
+const isIconOnly = computed(() => Boolean(props.icon) && !slots.default)
 </script>
 
 <template>
+  <!-- $attrs 放在 title / aria-label 後面，呼叫端自己給的會蓋過 label -->
   <button
+    :title="isIconOnly ? label || undefined : undefined"
+    :aria-label="isIconOnly ? label || undefined : undefined"
     v-bind="$attrs"
     class="app-button"
     :class="[
@@ -37,10 +56,12 @@ defineProps({
         'app-button--pill': pill,
         'app-button--danger': danger,
         'app-button--elevated': elevated,
+        'app-button--icon': isIconOnly,
       },
     ]"
     :type="type"
   >
+    <ActionIcon v-if="icon" :name="icon" />
     <slot />
   </button>
 </template>
@@ -59,15 +80,16 @@ defineProps({
   white-space: nowrap;
 }
 
+/* 主要按鈕預設活動紅；其他模組用 style 覆寫 --app-button-accent / --app-button-accent-hover（例如商品綠） */
 .app-button--primary {
   border: 0;
-  background: #b84d55;
+  background: var(--app-button-accent, #b84d55);
   color: #ffffff;
   padding: 0 18px;
 }
 
 .app-button--primary:hover:not(:disabled) {
-  background: #9d3e46;
+  background: var(--app-button-accent-hover, #9d3e46);
 }
 
 .app-button--primary:disabled {
@@ -115,5 +137,48 @@ defineProps({
   border-color: #b84d55;
   background: #fff0f0;
   color: #9d3e46;
+}
+
+/* 按不了的按鈕不顯示但保留位置（例如第一頁的「上一頁」），呼叫端加 class="is-unavailable" 並保持 disabled */
+.app-button.is-unavailable {
+  visibility: hidden;
+}
+
+/* 只有圖示：正方形（pill 是圓形），寬高同按鈕高度 */
+.app-button.app-button--icon {
+  width: 42px;
+  padding: 0;
+}
+
+.app-button.app-button--icon.app-button--pill {
+  width: 44px;
+}
+
+.app-button--icon[aria-busy='true'] :deep(.action-icon) {
+  animation: app-button-busy 1s ease-in-out infinite;
+}
+
+@keyframes app-button-busy {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-button--icon[aria-busy='true'] :deep(.action-icon) {
+    animation: none;
+  }
+}
+
+/* 按鈕內的圖示（文字按鈕前面的小圖示） */
+.app-button :slotted(svg) {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 </style>

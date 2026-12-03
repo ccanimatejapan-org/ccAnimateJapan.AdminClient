@@ -1,9 +1,10 @@
 import { apiBlob, httpClient } from '@/shared/api/httpClient'
 import { toQueryString } from '@/shared/utils/queryString'
 
-export const listOrderActivities = async ({ tab = 'incomplete' } = {}) => {
+// silent：不觸發全域 loading 遮罩（訂單頁背景取各流程分頁的活動數時使用）
+export const listOrderActivities = async ({ tab = 'incomplete', silent = false } = {}) => {
   const query = toQueryString({ tab })
-  const response = await httpClient.get(`/api/orders/activities${query}`)
+  const response = await httpClient.get(`/api/orders/activities${query}`, silent ? { silent: true } : undefined)
   return response?.data || []
 }
 
@@ -13,11 +14,21 @@ export const getNewOrderCount = async () => {
   return response?.data?.count ?? 0
 }
 
-// 未處理訂單清單（給頁首下拉選單用；orderStatus 1 = 顧客已下單）。silent：下拉自行顯示載入狀態。
+// 全部未處理訂單（orderStatus 1 = 顧客已下單；訂單頁各活動的未處理徽章用）。
+// 後端每頁最多 100 筆，所以逐頁取到最後一頁；最多取 NEW_ORDERS_MAX_PAGES 頁當保險。silent：背景輪詢不顯示全域遮罩。
+const NEW_ORDERS_PAGE_SIZE = 100
+const NEW_ORDERS_MAX_PAGES = 20
 export const listNewOrders = async () => {
-  const query = toQueryString({ page: 1, pageSize: 100, orderStatus: 1 })
-  const response = await httpClient.get(`/api/orders${query}`, { silent: true })
-  return response?.data?.items || []
+  const items = []
+  for (let page = 1; page <= NEW_ORDERS_MAX_PAGES; page += 1) {
+    const query = toQueryString({ page, pageSize: NEW_ORDERS_PAGE_SIZE, orderStatus: 1 })
+    const response = await httpClient.get(`/api/orders${query}`, { silent: true })
+    const pageItems = response?.data?.items || []
+    items.push(...pageItems)
+    const totalPages = Number(response?.data?.totalPages) || 1
+    if (pageItems.length < NEW_ORDERS_PAGE_SIZE || page >= totalPages) break
+  }
+  return items
 }
 
 export const listOrderActivityProducts = async (activityId) => {
@@ -50,10 +61,20 @@ export const deleteOrder = async (orderId) => {
   return response?.data || null
 }
 
-export const bulkUpdateActivityOrderStatus = async (activityId, orderStatus, sourceOrderStatus = null) => {
+// storePickupUrl（活動的 7-11 賣貨便賣場連結）只在批次改為「預購已完成」時由確認視窗帶入；
+// undefined 代表不更動，空字串代表清除。
+export const bulkUpdateActivityOrderStatus = async (
+  activityId,
+  orderStatus,
+  sourceOrderStatus = null,
+  storePickupUrl = undefined,
+) => {
   const payload = { orderStatus }
   if (sourceOrderStatus !== null && sourceOrderStatus !== undefined) {
     payload.sourceOrderStatus = sourceOrderStatus
+  }
+  if (storePickupUrl !== undefined) {
+    payload.storePickupUrl = storePickupUrl
   }
   const response = await httpClient.post(
     `/api/orders/activity/${activityId}/bulk-status`,
@@ -62,8 +83,32 @@ export const bulkUpdateActivityOrderStatus = async (activityId, orderStatus, sou
   return response?.data || null
 }
 
-export const sendOrderConfirmationEmail = async (orderId) => {
-  const response = await httpClient.post(`/api/orders/${orderId}/send-confirmation-email`)
+// 勾選訂單批次改狀態：orderStatus 只接受 3～7、一次最多 200 筆；已取消的訂單後端會跳過，
+// 改為 3（顧客已付款）時同時把付款狀態設為「款項已收到」。
+// 回傳 { orderStatus, requestedCount, updatedCount, updatedOrderIds }。
+export const bulkUpdateOrderStatus = async (orderIds, orderStatus) => {
+  const response = await httpClient.post('/api/orders/bulk-status', { orderIds, orderStatus })
+  return response?.data || null
+}
+
+// 單獨設定 / 修改 / 清除活動的 7-11 賣貨便賣場連結（null 代表清除）。
+export const updateActivityStorePickupUrl = async (activityId, storePickupUrl) => {
+  const response = await httpClient.post(`/api/orders/activity/${activityId}/store-pickup-url`, {
+    storePickupUrl: storePickupUrl ?? null,
+  })
+  return response?.data || null
+}
+
+// silent：批次寄送時由確認視窗自己顯示進度，不顯示全域 loading 遮罩。
+export const sendOrderConfirmationEmail = async (orderId, { silent = false } = {}) => {
+  const response = await httpClient.post(`/api/orders/${orderId}/send-confirmation-email`, undefined, { silent })
+  return response?.data || null
+}
+
+// 透過 LINE Messaging API 推播訂單通知卡片給購買者；不改動訂單狀態。
+// silent：批次發送時由確認視窗自己顯示進度與失敗清單，不開全域 loading 遮罩與錯誤彈窗。
+export const sendOrderLineNotification = async (orderId, { silent = false } = {}) => {
+  const response = await httpClient.post(`/api/orders/${orderId}/send-line-notification`, undefined, { silent })
   return response?.data || null
 }
 
@@ -101,9 +146,11 @@ export const listAllOrdersByActivity = async (activityId) => {
   return items
 }
 
-export const listOrders = async ({ page = 1, pageSize = 30, keyword = '', orderStatus = '' } = {}) => {
+// keyword 比對訂購人姓名、訂單編號、LINE 名稱、Email，以及 #123 / 123（訂單 id）。
+// silent：全域搜尋邊打邊查時不顯示全域 loading 遮罩。
+export const listOrders = async ({ page = 1, pageSize = 30, keyword = '', orderStatus = '', silent = false } = {}) => {
   const query = toQueryString({ page, pageSize, keyword, orderStatus })
-  const response = await httpClient.get(`/api/orders${query}`)
+  const response = await httpClient.get(`/api/orders${query}`, { silent })
   return response?.data || {
     page,
     pageSize,
@@ -132,8 +179,9 @@ export const listAllOrders = async () => {
   return items
 }
 
-export const getOrderDetail = async (orderId) => {
-  const response = await httpClient.get(`/api/orders/${orderId}`)
+// silent：明細已經開著、用 ↑ ↓ 切換時不顯示全域 loading 遮罩（明細面板自己變淡表示載入中）
+export const getOrderDetail = async (orderId, { silent = false } = {}) => {
+  const response = await httpClient.get(`/api/orders/${orderId}`, silent ? { silent: true } : undefined)
   return response?.data || null
 }
 

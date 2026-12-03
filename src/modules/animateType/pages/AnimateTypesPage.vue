@@ -4,17 +4,15 @@ import PageShell from '@/shared/components/PageShell.vue'
 import PanelCard from '@/shared/components/PanelCard.vue'
 import FormField from '@/shared/components/FormField.vue'
 import AppButton from '@/shared/components/AppButton.vue'
+import IconActionButton from '@/shared/components/IconActionButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
 import AnimateTypeImagePicker from '@/modules/animateType/components/AnimateTypeImagePicker.vue'
 import { useImageUpload } from '@/shared/composables/useImageUpload'
 import { ALLOWED_IMAGE_LABEL } from '@/shared/constants/imageTypes'
+import { NAV_ICON_PATHS } from '@/shared/constants/navigation'
 import { listAnimateTypes, createAnimateType, updateAnimateType } from '@/modules/animateType/api/animateTypeApi'
 
-const animateTypeIconPaths = [
-  'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
-  'M3 16l5-4 4 3 3-2 6 5',
-  'M9 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z',
-]
+const animateTypeIconPaths = NAV_ICON_PATHS.art
 
 const animateTypes = ref([])
 const form = ref({ id: null, name: '', imageUrl: '' })
@@ -144,18 +142,23 @@ onMounted(loadAnimateTypes)
         </FormField>
 
         <div class="animate-type-form__actions">
-          <AppButton type="submit" variant="primary" :disabled="isSaving">
-            {{ isEditing ? '儲存' : '新增' }}
-          </AppButton>
+          <AppButton
+            type="submit"
+            variant="primary"
+            :icon="isEditing ? 'check' : 'plus'"
+            :label="isEditing ? '儲存作品' : '新增作品'"
+            :disabled="isSaving"
+            :aria-busy="isSaving"
+          />
           <AppButton
             v-if="isEditing"
             type="button"
             variant="ghost"
+            icon="close"
+            label="取消編輯"
             :disabled="isSaving"
             @click="resetForm"
-          >
-            取消編輯
-          </AppButton>
+          />
         </div>
       </form>
     </PanelCard>
@@ -183,7 +186,7 @@ onMounted(loadAnimateTypes)
             <span v-else class="animate-type-list__thumb-empty">{{ (item.name || '?').slice(0, 1) }}</span>
           </span>
           <span class="animate-type-list__name">{{ item.name }}</span>
-          <AppButton type="button" variant="ghost" @click="startEdit(item)">編輯</AppButton>
+          <IconActionButton icon="edit" :label="`編輯作品：${item.name || ''}`" accent="#7a5bb0" @click="startEdit(item)" />
         </li>
       </ul>
     </PanelCard>

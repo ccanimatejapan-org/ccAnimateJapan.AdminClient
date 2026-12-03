@@ -46,6 +46,23 @@ export const countInventoryProductsByMode = (products = []) => ({
   ).length,
 })
 
+// 「只顯示這個活動」（網址 ?activityId=，從商品管理頁的「庫存」頁籤進來）。activityId 無效時不篩選。
+export const filterInventoryProductsByActivity = (products = [], activityId) => {
+  const id = Number(activityId)
+  if (!Number.isFinite(id) || id <= 0) return products
+  return products.filter((product) => Number(product?.activityId) === id)
+}
+
+// 目前的現貨 / 預購分頁沒有商品、另一個分頁有時，改選另一個（例如帶預購活動進來時直接停在「預購」）。
+export const pickInventoryModeWithProducts = (products = [], currentMode) => {
+  const counts = countInventoryProductsByMode(products)
+  if (counts[currentMode] > 0) return currentMode
+  const otherMode = currentMode === INVENTORY_MODES.preOrder
+    ? INVENTORY_MODES.readyStock
+    : INVENTORY_MODES.preOrder
+  return counts[otherMode] > 0 ? otherMode : currentMode
+}
+
 export const createInventoryActivityGroups = (products = []) => {
   const groupsByKey = new Map()
 
