@@ -57,6 +57,25 @@ export const buildBaseOrderPayload = (form, activityId) => ({
 
 export const buildCreateOrderPayload = (form, activityId) => buildBaseOrderPayload(form, activityId)
 
+const ORDER_STATUS_CUSTOMER_PAID = 3
+const SHIPPING_PAYMENT_UNPAID = 1
+const SHIPPING_PAYMENT_PAID = 2
+
+// 編輯視窗選訂單狀態：從別的狀態「切換到」顧客已付款（3）時，補運費未付款（1）自動帶成已付款（2）。
+// 只在切換的那一下帶；之後管理員把補運費改回 1 不會再被蓋掉（後端不強制，對應批次改狀態的連動）。
+export const applyOrderStatusSelection = (form, orderStatus) => {
+  const previousStatus = Number(form.orderStatus)
+  form.orderStatus = orderStatus
+
+  if (
+    Number(orderStatus) === ORDER_STATUS_CUSTOMER_PAID
+    && previousStatus !== ORDER_STATUS_CUSTOMER_PAID
+    && Number(form.shippingPaymentStatus) === SHIPPING_PAYMENT_UNPAID
+  ) {
+    form.shippingPaymentStatus = SHIPPING_PAYMENT_PAID
+  }
+}
+
 export const buildUpdateOrderPayload = (form, activityId) => ({
   ...buildBaseOrderPayload(form, activityId),
   orderStatus: Number(form.orderStatus),

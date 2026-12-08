@@ -125,7 +125,7 @@ const confirm = () => {
       </fieldset>
 
       <p v-if="isStatusMode && targetStatus === ORDER_STATUS_CUSTOMER_PAID" class="bulk-dialog-note">
-        改為「顧客已付款」時，付款狀態會一併設為「款項已收到」。
+        改為「顧客已付款」時，付款狀態會一併設為「款項已收到」，補運費未付款的也會一起改成已付款。
       </p>
       <p v-if="isStatusMode && targetStatus === ORDER_STATUS_SHIPPED_TO_CUSTOMER" class="bulk-dialog-note">
         改為「已聯絡顧客出貨事項」不會自動發送 LINE 到貨通知；需要通知顧客時，請再用「發 LINE 通知」或訂單明細的 LINE 按鈕發送。

@@ -4,7 +4,7 @@ import { isArrivalLineNotificationStage, isLineNotificationStatus } from '@/modu
 // 訂單列表勾選後的批次操作（純函式，方便測試）。
 // 規則與後端一致：
 // - 批次改狀態 POST /api/orders/bulk-status 只接受 3（顧客已付款）～ 7（訂單已完成），一次最多 200 筆；
-//   已取消（8）的訂單一律跳過，不提供批次取消。改為 3 時後端同時把付款狀態設為「款項已收到」。
+//   已取消（8）的訂單一律跳過，不提供批次取消。改為 3 時後端同時把付款狀態設為「款項已收到」、補運費未付款改為已付款。
 // - 確認信只能寄給狀態 1、2 的訂單（後端 MarkConfirmationEmailSentAsync 的守衛），其他狀態會被擋下。
 // - LINE 通知只能發給狀態 1、2、6 且已綁定 LINE（列表的 hasLineAccount）的訂單（後端
 //   OrderLineNotificationRules.CanSend，其他狀態回 409）；狀態 6 發到貨 / 出貨聯絡卡片，1、2 發訂單確認卡片，不改訂單狀態。

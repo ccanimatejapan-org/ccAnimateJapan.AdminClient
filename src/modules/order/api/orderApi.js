@@ -86,7 +86,7 @@ export const bulkUpdateActivityOrderStatus = async (
 }
 
 // 勾選訂單批次改狀態：orderStatus 只接受 3～7、一次最多 200 筆；已取消的訂單後端會跳過，
-// 改為 3（顧客已付款）時同時把付款狀態設為「款項已收到」。
+// 改為 3（顧客已付款）時同時把付款狀態設為「款項已收到」、補運費未付款改為已付款。
 // 回傳 { orderStatus, requestedCount, updatedCount, updatedOrderIds }。
 export const bulkUpdateOrderStatus = async (orderIds, orderStatus) => {
   const response = await httpClient.post('/api/orders/bulk-status', { orderIds, orderStatus })

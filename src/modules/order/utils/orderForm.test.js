@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  applyOrderStatusSelection,
   buildCreateOrderPayload,
   buildUpdateOrderPayload,
   createEmptyOrderForm,
@@ -139,4 +140,23 @@ test('validateOrderForm checks status fields only when editing', () => {
 test('validateOrderForm rejects malformed email after required checks pass', () => {
   const form = makeValidForm({ subscriberEmail: 'not-an-email' })
   assert.equal(validateOrderForm(form, { isEdit: false, activityId: 7 }), 'Email 格式不正確。')
+})
+
+test('applyOrderStatusSelection marks unpaid shipping as paid only when switching to customer paid', () => {
+  const unpaidShipping = { orderStatus: 2, shippingPaymentStatus: 1 }
+  applyOrderStatusSelection(unpaidShipping, 3)
+  assert.deepEqual(unpaidShipping, { orderStatus: 3, shippingPaymentStatus: 2 })
+
+  // 已是 3、管理員手動把補運費改回 1，再點一次 3 不會蓋掉。
+  const manuallyReverted = { orderStatus: 3, shippingPaymentStatus: 1 }
+  applyOrderStatusSelection(manuallyReverted, 3)
+  assert.deepEqual(manuallyReverted, { orderStatus: 3, shippingPaymentStatus: 1 })
+
+  const noShipping = { orderStatus: 2, shippingPaymentStatus: 0 }
+  applyOrderStatusSelection(noShipping, 3)
+  assert.deepEqual(noShipping, { orderStatus: 3, shippingPaymentStatus: 0 })
+
+  const otherStatus = { orderStatus: 2, shippingPaymentStatus: 1 }
+  applyOrderStatusSelection(otherStatus, 4)
+  assert.deepEqual(otherStatus, { orderStatus: 4, shippingPaymentStatus: 1 })
 })

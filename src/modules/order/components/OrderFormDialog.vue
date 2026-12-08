@@ -5,7 +5,7 @@ import AppButton from '@/shared/components/AppButton.vue'
 import ActionIcon from '@/shared/components/ActionIcon.vue'
 import IconButton from '@/shared/components/IconButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
-import { ORDER_ITEM_INFO_MAX_LENGTH } from '@/modules/order/utils/orderForm'
+import { applyOrderStatusSelection, ORDER_ITEM_INFO_MAX_LENGTH } from '@/modules/order/utils/orderForm'
 import { formatCodeOptionLabel } from '@/shared/utils/systemCodeOptions'
 
 const props = defineProps({
@@ -61,7 +61,12 @@ const toggleSelect = (key) => {
 }
 
 const selectOption = (field, value) => {
-  props.form[field] = value === '' ? '' : Number(value)
+  const nextValue = value === '' ? '' : Number(value)
+  if (field === 'orderStatus') {
+    applyOrderStatusSelection(props.form, nextValue)
+  } else {
+    props.form[field] = nextValue
+  }
   openSelectKey.value = ''
 }
 
