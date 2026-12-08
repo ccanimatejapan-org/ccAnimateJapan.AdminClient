@@ -2,12 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  ORDER_RECONCILE_FILTER,
   ORDER_STATUS_OPTIONS,
   ORDER_STATUS_TONES,
   buildOrderStatusFilterOptions,
   getOrderProgress,
   getOrderStatusTone,
   isOrderItemsLocked,
+  isPendingReconciliation,
+  matchesOrderStatusFilter,
 } from './orderStatuses.js'
 
 test('order progress has 7 steps from 顧客已下單 to 訂單已完成', () => {
@@ -51,6 +54,55 @@ test('status filter options handle an empty order list', () => {
     buildOrderStatusFilterOptions(null).map(({ value, count }) => [value, count]),
     [['', 0]],
   )
+})
+
+test('待對帳 = order status 2 with payment status 2 (customer reported the bank digits)', () => {
+  assert.equal(isPendingReconciliation({ orderStatus: 2, paymentStatus: 2 }), true)
+  assert.equal(isPendingReconciliation({ orderStatus: '2', paymentStatus: '2' }), true)
+  assert.equal(isPendingReconciliation({ orderStatus: 2, paymentStatus: 1 }), false)
+  assert.equal(isPendingReconciliation({ orderStatus: 3, paymentStatus: 2 }), false)
+  assert.equal(isPendingReconciliation({ orderStatus: 1, paymentStatus: 2 }), false)
+  assert.equal(isPendingReconciliation(null), false)
+})
+
+test('the 待對帳 chip follows 全部 and only appears when some order matches or it is selected', () => {
+  const orders = [
+    { orderStatus: 2, paymentStatus: 2 },
+    { orderStatus: 2, paymentStatus: 1 },
+    { orderStatus: 3, paymentStatus: 3 },
+  ]
+  const options = buildOrderStatusFilterOptions(orders)
+
+  assert.deepEqual(
+    options.map(({ value, count }) => [value, count]),
+    [['', 3], [ORDER_RECONCILE_FILTER, 1], [2, 2], [3, 1]],
+  )
+  assert.equal(options[1].label, '待對帳')
+  assert.equal(options[1].tone, ORDER_STATUS_TONES.TODO)
+
+  assert.deepEqual(
+    buildOrderStatusFilterOptions([{ orderStatus: 2, paymentStatus: 1 }]).map(({ value }) => value),
+    ['', 2],
+  )
+  // 已選取但目前沒有待對帳訂單（例如剛對完帳）：保留膠囊，才取消得掉
+  assert.deepEqual(
+    buildOrderStatusFilterOptions([{ orderStatus: 3, paymentStatus: 3 }], ORDER_RECONCILE_FILTER)
+      .map(({ value, count }) => [value, count]),
+    [['', 1], [ORDER_RECONCILE_FILTER, 0], [3, 1]],
+  )
+})
+
+test('matchesOrderStatusFilter handles 全部, 待對帳 and plain status codes', () => {
+  const reported = { orderStatus: 2, paymentStatus: 2 }
+  const unpaid = { orderStatus: 2, paymentStatus: 1 }
+
+  assert.equal(matchesOrderStatusFilter(unpaid, ''), true)
+  assert.equal(matchesOrderStatusFilter(unpaid, null), true)
+  assert.equal(matchesOrderStatusFilter(reported, ORDER_RECONCILE_FILTER), true)
+  assert.equal(matchesOrderStatusFilter(unpaid, ORDER_RECONCILE_FILTER), false)
+  assert.equal(matchesOrderStatusFilter(unpaid, 2), true)
+  assert.equal(matchesOrderStatusFilter(unpaid, '2'), true)
+  assert.equal(matchesOrderStatusFilter(unpaid, 3), false)
 })
 
 test('every order status has a color group', () => {

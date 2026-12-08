@@ -1,6 +1,6 @@
-// 訂單列表欄位。LINE 名稱與帳號後五碼預設不佔列表欄位（hidden），在訂單明細看；
-// 使用者可用列表上的「欄位」選單打開（useColumnPreferences）。訂單編號是開明細的按鈕，locked 不能關。
-// 搜尋框仍可搜 LINE 名稱（orderSearch.js）。
+// 訂單列表欄位。LINE 名稱預設不佔列表欄位（hidden），在訂單明細看；帳號後五碼預設顯示，
+// 對帳時（「待對帳」篩選）不用一筆一筆點開明細。使用者可用列表上的「欄位」選單開關（useColumnPreferences）。
+// 訂單編號是開明細的按鈕，locked 不能關。搜尋框仍可搜 LINE 名稱（orderSearch.js）。
 export const createOrderColumns = () => [
   // 欄位顯示訂單編號；排序仍用內部 id（編號依建立順序遞增，且沒有編號的舊訂單也能排）。
   { key: 'id', label: '訂單編號', sortable: true, locked: true, getValue: (order) => Number(order.id || 0) },
@@ -16,7 +16,6 @@ export const createOrderColumns = () => [
     key: 'subscriberBank',
     label: '帳號後五碼',
     sortable: true,
-    hidden: true,
     getValue: (order) => order.subscriberBank || '',
   },
   { key: 'total', label: '金額', sortable: true, getValue: (order) => Number(order.grandTotal || 0) },

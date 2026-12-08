@@ -22,10 +22,10 @@ test('createOrderColumns returns the expected column keys, labels and sortable f
   )
 })
 
-test('the order list hides LINE name and bank digits (shown in the order detail instead)', () => {
+test('the order list hides LINE name but shows bank digits by default (for reconciliation)', () => {
   assert.deepEqual(
     getVisibleColumns(createOrderColumns()).map((column) => column.key),
-    ['id', 'subscriberName', 'total', 'orderStatus', 'createdAt', 'actions'],
+    ['id', 'subscriberName', 'subscriberBank', 'total', 'orderStatus', 'createdAt', 'actions'],
   )
 })
 

@@ -9,6 +9,7 @@ import {
 import { isActivityReadOnly } from '@/modules/order/utils/activityOrderStatus'
 import { findOrderActivityTab, resolveSelectedActivityId } from '@/modules/order/utils/orderActivitySelection'
 import { matchesOrderKeyword } from '@/modules/order/utils/orderSearch'
+import { matchesOrderStatusFilter } from '@/modules/order/utils/orderStatuses'
 
 const normalizeText = (value) => String(value || '').trim().toLowerCase()
 
@@ -45,13 +46,9 @@ export const useOrders = ({ errorMessage, selectedOrder }) => {
     orders.value.filter((order) => matchesOrderKeyword(order, searchKeyword.value)),
   )
 
-  const filteredOrders = computed(() => {
-    const selectedOrderStatus = statusFilter.value ? Number(statusFilter.value) : null
-
-    return keywordFilteredOrders.value.filter((order) =>
-      !selectedOrderStatus || Number(order.orderStatus) === selectedOrderStatus,
-    )
-  })
+  const filteredOrders = computed(() =>
+    keywordFilteredOrders.value.filter((order) => matchesOrderStatusFilter(order, statusFilter.value)),
+  )
 
   const totalCount = computed(() => filteredOrders.value.length)
 

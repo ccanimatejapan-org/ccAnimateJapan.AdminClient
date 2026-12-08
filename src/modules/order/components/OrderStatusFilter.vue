@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { buildOrderStatusFilterOptions } from '@/modules/order/utils/orderStatuses'
 
 // 訂單狀態快速篩選：點膠囊就篩選，膠囊上有筆數，顏色和表格的狀態標籤一致。
-// orders：只套了搜尋關鍵字的訂單（筆數不受目前選的狀態影響）。v-model 是 '' 或狀態碼。
+// orders：只套了搜尋關鍵字的訂單（筆數不受目前選的狀態影響）。
+// v-model 是 ''（全部）、狀態碼，或 ORDER_RECONCILE_FILTER（「待對帳」：狀態 2 且付款狀態 2）。
 const props = defineProps({
   orders: {
     type: Array,

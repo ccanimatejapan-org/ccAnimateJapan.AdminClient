@@ -42,7 +42,8 @@ node --import ./tools/test-alias.register.mjs --test
 - **登入狀態**：JWT 存 localStorage。判斷是否登入用 `authSession.isAdminAuthenticated()`（含 `exp` 檢查，過期即清除 token）；`getAdminToken()` 只回傳原始 token、不檢查過期。重新開啟頁面由 router 守衛處理，頁面常開、分頁切回由 `DefaultLayout` 的 `useSessionExpiryWatcher` 處理，401 走 `httpClient.handleUnauthorized`（皆會同步 `authStore`）。細節見 `ARCHITECTURE.md`「功能備註：登入過期」。
 - **訂單管理頁**（細節都在 `ARCHITECTURE.md`「功能備註：訂單管理頁」）：
   - **重整**：任何會改變訂單狀態 / 所屬分頁的動作（編輯儲存、批次改狀態、刪除、寄確認信），完成後都要走頁面的 `refreshOrderPage`（活動列表 + 訂單 + 明細 + 未處理數；商品清單只在打開編輯視窗時才取），不要只呼叫 `loadOrders`；載入函式用 request token 防止舊回應蓋掉新資料。
-  - **備註與帳號後五碼**：商品備註長度上限用 `ORDER_ITEM_INFO_MAX_LENGTH`（80，前後端多處各自寫死，須一致）；「帳號後五碼」為選填。
+  - **備註與帳號後五碼**：商品備註長度上限用 `ORDER_ITEM_INFO_MAX_LENGTH`（80，前後端多處各自寫死，須一致）；「帳號後五碼」為選填，列表預設顯示這一欄。
+  - **待對帳篩選**：狀態膠囊的「待對帳」＝訂單狀態 2 且付款狀態 2（`isPendingReconciliation`，後端 `?orderStatus=2&paymentStatus=2` 同條件），篩選值 `'reconcile'`。
   - **訂單編號顯示**：列表第一欄、明細標題、刪除確認視窗走 `formatOrderNumber`（有 `orderNo` 用它，否則 `#id`）；確認信成功訊息、顧客詳情、庫存進貨目前仍顯示內部 id，原因見 `ARCHITECTURE.md`。
   - **商品鎖定**：訂單狀態 ≥ 4（預購已完成）之後商品唯讀（`isOrderItemsLocked`，後端 `OrderItemRules.AreItemsLocked` 同規則，閾值要一起改）。
   - **勾選批次**（`utils/orderSelection.js`）：改狀態只允許 3～7、最多 200 筆、跳過已取消；確認信只寄狀態 1、2；LINE 通知只發狀態 1、2、6 且已綁定 LINE（列表 `hasLineAccount`）的訂單，明細面板在其他狀態不顯示 LINE 按鈕，卡片依狀態（6 到貨卡片、1/2 訂單確認卡片）。這些都是後端規則（`OrderService.BulkUpdateOrderStatusAsync`、`MarkConfirmationEmailSentAsync`、`OrderLineNotificationRules`）的鏡像，後端改了要一起改。
