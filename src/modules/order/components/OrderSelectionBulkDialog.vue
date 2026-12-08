@@ -128,7 +128,7 @@ const confirm = () => {
         改為「顧客已付款」時，付款狀態會一併設為「款項已收到」。
       </p>
       <p v-if="isStatusMode && targetStatus === ORDER_STATUS_SHIPPED_TO_CUSTOMER" class="bulk-dialog-note">
-        改為「已聯絡顧客出貨事項」的訂單會自動發送 LINE 到貨通知（已綁定 LINE 的顧客）。
+        改為「已聯絡顧客出貨事項」不會自動發送 LINE 到貨通知；需要通知顧客時，請再用「發 LINE 通知」或訂單明細的 LINE 按鈕發送。
       </p>
       <p v-if="isLineMode && !isSubmitting" class="bulk-dialog-note">
         每則推播都會計入 LINE 官方帳號的每月訊息額度；同一筆訂單可重複發送，請避免重複按。
