@@ -17,7 +17,7 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
-  // status：實際會送出的筆數（已排除已取消）；email：會寄出的筆數（狀態 1、2）；line：已綁定 LINE 且未取消的筆數
+  // status：實際會送出的筆數（已排除已取消）；email：會寄出的筆數（狀態 1、2）；line：狀態 1、2、6 且已綁定 LINE 的筆數
   actionableCount: {
     type: Number,
     default: 0,
@@ -34,10 +34,10 @@ const props = defineProps({
     type: Object,
     default: () => ({ done: 0, total: 0 }),
   },
-  // line 模式的明細：{ arrivalCount, noLineCount, canceledCount }
+  // line 模式的明細：{ arrivalCount, noLineCount, statusSkippedCount }
   linePlan: {
     type: Object,
-    default: () => ({ arrivalCount: 0, noLineCount: 0, canceledCount: 0 }),
+    default: () => ({ arrivalCount: 0, noLineCount: 0, statusSkippedCount: 0 }),
   },
 })
 
@@ -94,8 +94,8 @@ const confirm = () => {
           原本就是目標狀態的訂單不會變動。此操作無法自動還原。
         </template>
         <template v-else-if="isLineMode">
-          ，其中 <strong>{{ actionableCount }}</strong> 筆會收到 LINE 通知<template v-if="skippedCount > 0">（<template v-if="linePlan.noLineCount > 0">{{ linePlan.noLineCount }} 筆未綁定 LINE</template><template v-if="linePlan.noLineCount > 0 && linePlan.canceledCount > 0">、</template><template v-if="linePlan.canceledCount > 0">{{ linePlan.canceledCount }} 筆已取消</template>，會略過）</template>。
-          訂單狀態不會改變。
+          ，其中 <strong>{{ actionableCount }}</strong> 筆會收到 LINE 通知<template v-if="skippedCount > 0">（<template v-if="linePlan.noLineCount > 0">{{ linePlan.noLineCount }} 筆未綁定 LINE</template><template v-if="linePlan.noLineCount > 0 && linePlan.statusSkippedCount > 0">、</template><template v-if="linePlan.statusSkippedCount > 0">{{ linePlan.statusSkippedCount }} 筆狀態不能發送</template>，會略過）</template>。
+          只有「顧客已下單」「已寄送訂單確認信」「已聯絡顧客出貨事項」的訂單可以發送，訂單狀態不會改變。
         </template>
         <template v-else>
           ，其中 <strong>{{ actionableCount }}</strong> 筆會寄出確認信並改為「已寄送訂單確認信」<template v-if="skippedCount > 0">（{{ skippedCount }} 筆已付款、進入後續流程或已取消，會略過）</template>。
@@ -104,10 +104,10 @@ const confirm = () => {
 
       <ul v-if="isLineMode && actionableCount > 0" class="bulk-dialog-breakdown">
         <li v-if="confirmationCardCount > 0">
-          <strong>{{ confirmationCardCount }}</strong> 筆發「訂單確認」卡片（狀態在「已聯絡顧客出貨事項」之前）
+          <strong>{{ confirmationCardCount }}</strong> 筆發「訂單確認」卡片（狀態「顧客已下單」「已寄送訂單確認信」）
         </li>
         <li v-if="linePlan.arrivalCount > 0">
-          <strong>{{ linePlan.arrivalCount }}</strong> 筆發「到貨 / 出貨聯絡」卡片（狀態「已聯絡顧客出貨事項」之後）
+          <strong>{{ linePlan.arrivalCount }}</strong> 筆發「到貨 / 出貨聯絡」卡片（狀態「已聯絡顧客出貨事項」）
         </li>
       </ul>
 

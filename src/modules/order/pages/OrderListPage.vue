@@ -214,7 +214,7 @@ const selectionDialogCounts = computed(() => {
   }
   if (selectionBulkAction.value === ORDER_BULK_ACTIONS.LINE) {
     const plan = bulkSelectionLinePlan.value
-    return { actionable: plan.orderIds.length, skipped: plan.noLineCount + plan.canceledCount }
+    return { actionable: plan.orderIds.length, skipped: plan.noLineCount + plan.statusSkippedCount }
   }
   return { actionable: bulkSelectionStatusPlan.value.orderIds.length, skipped: bulkSelectionStatusPlan.value.canceledCount }
 })

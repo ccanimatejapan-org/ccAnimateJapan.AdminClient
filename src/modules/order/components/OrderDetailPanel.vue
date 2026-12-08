@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import OrderStatusChip from '@/modules/order/components/OrderStatusChip.vue'
 import ActionIcon from '@/shared/components/ActionIcon.vue'
-import { getLineNotificationActionLabel } from '@/modules/order/utils/orderDisplay'
+import { getLineNotificationActionLabel, isLineNotificationStatus } from '@/modules/order/utils/orderDisplay'
 import {
   ORDER_PROGRESS_STEPS,
   getOrderProgress,
@@ -66,15 +66,19 @@ const downloadLabel = computed(() => (isDownloading.value ? '下載中…' : '�
 const isSendingLine = computed(() => String(props.sendingLineOrderId) === String(props.order.id))
 const hasLineAccount = computed(() => Boolean(String(props.order.memberLineUserId || '').trim()))
 const showEmailAction = computed(() => !props.isSendingConfirmationEmail || isSendingEmail.value)
+// 只有狀態 1、2、6 可以發 LINE（isLineNotificationStatus），其他狀態與沒綁 LINE 都不顯示按鈕
 const showLineAction = computed(
-  () => hasLineAccount.value && (!props.isSendingLineNotification || isSendingLine.value),
+  () =>
+    hasLineAccount.value
+    && isLineNotificationStatus(props.order)
+    && (!props.isSendingLineNotification || isSendingLine.value),
 )
 </script>
 
 <template>
   <div class="order-detail" :aria-busy="isLoading">
     <!-- 只放圖示；名稱與進行中狀態放在 title（滑過提示）與 aria-label（螢幕報讀）。
-         按不了的按鈕不顯示：沒綁 LINE 就沒有 LINE 通知；別筆正在寄信 / 發 LINE 時先藏起來，
+         按不了的按鈕不顯示：沒綁 LINE、或訂單狀態不是 1、2、6 就沒有 LINE 通知；別筆正在寄信 / 發 LINE 時先藏起來，
          這一筆自己在寄送中則保留（顯示閃爍的進行中狀態）。 -->
     <div class="order-detail__actions">
       <button

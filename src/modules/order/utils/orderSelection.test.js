@@ -93,34 +93,37 @@ test('bulk email result message reports sent, failed and skipped counts', () => 
   )
 })
 
-test('canSendLineNotification: only bound LINE accounts on non-canceled orders', () => {
-  assert.equal(canSendLineNotification({ orderStatus: 1, hasLineAccount: true }), true)
-  assert.equal(canSendLineNotification({ orderStatus: 7, hasLineAccount: true }), true)
-  assert.equal(canSendLineNotification({ orderStatus: 8, hasLineAccount: true }), false)
+test('canSendLineNotification: only bound LINE accounts on status 1, 2 or 6', () => {
+  for (const orderStatus of [1, 2, 6, '6']) {
+    assert.equal(canSendLineNotification({ orderStatus, hasLineAccount: true }), true, `status ${orderStatus}`)
+  }
+  for (const orderStatus of [3, 4, 5, 7, 8]) {
+    assert.equal(canSendLineNotification({ orderStatus, hasLineAccount: true }), false, `status ${orderStatus}`)
+  }
   assert.equal(canSendLineNotification({ orderStatus: 2, hasLineAccount: false }), false)
   assert.equal(canSendLineNotification({ orderStatus: 2 }), false)
   assert.equal(canSendLineNotification(null), false)
 })
 
-test('planBulkLineNotification: splits sendable, arrival cards, no-LINE and canceled', () => {
+test('planBulkLineNotification: splits sendable, arrival cards, no-LINE and status-skipped', () => {
   const plan = planBulkLineNotification([
     { id: '1', orderStatus: 1, hasLineAccount: true },
     { id: 2, orderStatus: 5, hasLineAccount: true },
     { id: 3, orderStatus: 6, hasLineAccount: true },
     { id: 4, orderStatus: 7, hasLineAccount: true },
-    { id: 5, orderStatus: 3, hasLineAccount: false },
+    { id: 5, orderStatus: 2, hasLineAccount: false },
     { id: 6, orderStatus: 8, hasLineAccount: true },
-    { id: 7, orderStatus: 8, hasLineAccount: false },
+    { id: 7, orderStatus: 3, hasLineAccount: false },
   ])
-  assert.deepEqual(plan, { orderIds: [1, 2, 3, 4], arrivalCount: 2, noLineCount: 1, canceledCount: 2 })
-  assert.deepEqual(planBulkLineNotification(null), { orderIds: [], arrivalCount: 0, noLineCount: 0, canceledCount: 0 })
+  assert.deepEqual(plan, { orderIds: [1, 3], arrivalCount: 1, noLineCount: 1, statusSkippedCount: 4 })
+  assert.deepEqual(planBulkLineNotification(null), { orderIds: [], arrivalCount: 0, noLineCount: 0, statusSkippedCount: 0 })
 })
 
 test('describeBulkLineResult lists sent, failed and skipped counts', () => {
   assert.equal(describeBulkLineResult({ sentCount: 3 }), '已發送 3 則 LINE 通知')
   assert.equal(
-    describeBulkLineResult({ sentCount: 1, failures: [{ orderId: 5 }], noLineCount: 2, canceledCount: 1 }),
-    '已發送 1 則 LINE 通知；1 筆發送失敗；2 筆未綁定 LINE，已略過；1 筆已取消，已略過',
+    describeBulkLineResult({ sentCount: 1, failures: [{ orderId: 5 }], noLineCount: 2, statusSkippedCount: 1 }),
+    '已發送 1 則 LINE 通知；1 筆發送失敗；2 筆未綁定 LINE，已略過；1 筆狀態不能發送 LINE，已略過',
   )
 })
 

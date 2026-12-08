@@ -9,9 +9,15 @@ export const formatOrderNumber = (order) => {
   return order.id ? `#${order.id}` : ''
 }
 
-// 訂單狀態 ≥ 6（6 = 已聯絡顧客出貨事項、7 = 訂單已完成）時，後端發送的是「到貨／出貨通知」卡片，
-// 之前的狀態發送「訂單確認」卡片。
-export const isArrivalLineNotificationStage = (order) => Number(order?.orderStatus) >= 6
+// 可以發 LINE 通知的訂單狀態（與後端 OrderLineNotificationRules.CanSend 一致，改一邊要一起改）：
+// 1 顧客已下單、2 已寄送訂單確認信 → 訂單確認卡片；6 已聯絡顧客出貨事項 → 到貨／出貨通知卡片。
+// 3～5、7、8 不能發，LINE 按鈕不顯示、批次發送也會略過。
+const LINE_NOTIFICATION_STATUSES = new Set([1, 2, 6])
+
+export const isLineNotificationStatus = (order) => LINE_NOTIFICATION_STATUSES.has(Number(order?.orderStatus))
+
+// 訂單狀態 6（已聯絡顧客出貨事項）時，後端發送的是「到貨／出貨通知」卡片，1、2 發送「訂單確認」卡片。
+export const isArrivalLineNotificationStage = (order) => Number(order?.orderStatus) === 6
 
 // 明細面板「發送 LINE 通知」按鈕的 title / aria-label：未綁定 LINE 優先提示，其次是發送中狀態，
 // 最後依訂單狀態區分訂單確認通知與到貨／出貨通知。
