@@ -93,7 +93,7 @@ export const NAV_GROUPS = [
     label: '分析與設定',
     items: [
       { key: 'reports', label: '報表分析', title: '報表分析', path: '/reports', icon: 'chart', accent: '#5468a6' },
-      { key: 'animateTypes', label: '系統代碼', title: '系統代碼管理', path: '/animate-types', icon: 'art', accent: '#7a5bb0' },
+      { key: 'systemCodes', label: '系統代碼', title: '系統代碼管理', path: '/system-codes', icon: 'art', accent: '#7a5bb0' },
     ],
   },
 ]

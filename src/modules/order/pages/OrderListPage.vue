@@ -233,6 +233,7 @@ const {
   isSavingOrder,
   isItemsLocked,
   formProductOptions,
+  selectableDeliveryTypes,
   openEditOrder,
   closeOrderDialog,
   addOrderItem,
@@ -1020,7 +1021,7 @@ onUnmounted(() => {
       :form="orderForm"
       :editing-order-id="editingOrderId"
       :products="formProductOptions"
-      :delivery-types="deliveryTypes"
+      :delivery-types="selectableDeliveryTypes"
       :order-status-options="mutationOrderStatusOptions"
       :payment-status-options="paymentStatusOptions"
       :shipping-payment-status-options="SHIPPING_PAYMENT_STATUS_OPTIONS"

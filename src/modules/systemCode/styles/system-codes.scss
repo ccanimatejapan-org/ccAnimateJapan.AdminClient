@@ -1,0 +1,334 @@
+// 系統代碼管理頁：沿用原「作品」頁的紫色系（側欄 accent #7a5bb0，主色 #4c1d95）。
+.system-codes-page {
+  gap: 18px;
+
+  :deep(.panel-card--accent) {
+    border-color: #c9bdd6;
+    background:
+      linear-gradient(135deg, rgb(255 255 255 / 96%), rgb(247 244 250 / 98%)),
+      #ffffff;
+    box-shadow: 0 18px 44px rgb(30 16 51 / 10%);
+  }
+
+  :deep(.panel-card--accent::before) {
+    background: #4c1d95;
+  }
+
+  :deep(.form-field) {
+    color: #3d2463;
+  }
+
+  :deep(.form-field input) {
+    border-color: #b9adc8;
+    background: #f8f6fa;
+    color: #1e1033;
+  }
+
+  :deep(.form-field input::placeholder) {
+    color: #7d6f8e;
+  }
+
+  :deep(.form-field input:focus) {
+    border-color: #5b21b6;
+    box-shadow: 0 0 0 3px rgb(91 33 182 / 16%);
+  }
+
+  :deep(.app-button--primary) {
+    --app-button-accent: #4c1d95;
+    --app-button-accent-hover: #3b0764;
+  }
+
+  :deep(.app-button--ghost:hover:not(:disabled)) {
+    border-color: #5b21b6;
+    background: #eee8f4;
+    color: #3b0764;
+  }
+
+  :deep(.message-block--success) {
+    border-color: #c9bdd6;
+    background: #f4f0f8;
+    color: #4c1d95;
+  }
+}
+
+.system-codes-hero {
+  position: relative;
+  display: flex;
+  min-height: 104px;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid #c9bdd6;
+  border-radius: 18px;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 96%), rgb(247 244 250 / 98%)),
+    #ffffff;
+  box-shadow: 0 18px 44px rgb(30 16 51 / 10%);
+  padding: 22px 24px;
+}
+
+.system-codes-hero::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: #4c1d95;
+  content: '';
+}
+
+.system-codes-hero__title {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 16px;
+}
+
+.system-codes-hero__title h1 {
+  margin: 0;
+  color: #1e1033;
+  font-size: 1.8rem;
+  line-height: 1.2;
+}
+
+.system-codes-hero__title p {
+  margin: 6px 0 0;
+  color: #5c4e6e;
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.system-codes-hero__icon {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 16px;
+  background: color-mix(in srgb, #4c1d95 13%, #ffffff);
+  color: #4c1d95;
+}
+
+.system-codes-hero__icon svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+
+/* 分頁：作品 / 活動種類 / 商品種類 / 出貨方式，數字＝啟用中筆數；最後一個「狀態碼參考」唯讀 */
+.system-codes-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 1px solid #c9bdd6;
+  border-radius: 12px;
+  background: #f4f0f8;
+  padding: 6px;
+}
+
+.system-codes-tab {
+  display: inline-flex;
+  min-width: 120px;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5b3f86;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 800;
+  padding: 9px 14px;
+}
+
+.system-codes-tab:hover:not(.is-active) {
+  background: #e7dff1;
+  color: #2e1065;
+}
+
+.system-codes-tab.is-active {
+  background: #4c1d95;
+  color: #ffffff;
+}
+
+.system-codes-tab:focus-visible {
+  outline: 2px solid #6d28d9;
+  outline-offset: 2px;
+}
+
+.system-codes-tab__count {
+  display: inline-flex;
+  min-width: 24px;
+  min-height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgb(76 29 149 / 12%);
+  font-size: 0.78rem;
+  padding: 0 7px;
+}
+
+.system-codes-tab.is-active .system-codes-tab__count {
+  background: rgb(255 255 255 / 22%);
+}
+
+/* 列表 + 右側編輯面板；面板關閉時列表全寬 */
+.system-codes-layout {
+  display: grid;
+  align-items: start;
+  gap: 18px;
+}
+
+.system-codes-layout.has-editor {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+}
+
+.system-codes-editor {
+  position: sticky;
+  top: 16px;
+}
+
+.system-codes-panel__heading {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e4dced;
+  padding-bottom: 16px;
+}
+
+.system-codes-panel__title {
+  min-width: 0;
+}
+
+.system-codes-panel__title h2 {
+  margin: 0;
+  color: #1e1033;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+
+.system-codes-panel__title p {
+  margin: 6px 0 0;
+  color: #5c4e6e;
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.55;
+}
+
+.system-codes-toolbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.system-codes-search {
+  min-width: 0;
+  min-height: 40px;
+  flex: 1 1 220px;
+  border: 1px solid #b9adc8;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1e1033;
+  font: inherit;
+  padding: 0 12px;
+}
+
+.system-codes-search:focus {
+  border-color: #5b21b6;
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(91 33 182 / 16%);
+}
+
+.system-codes-status {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid #c5b8d4;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.system-codes-status button {
+  min-height: 38px;
+  border: 0;
+  background: transparent;
+  color: #5b3f86;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 750;
+  padding: 0 12px;
+}
+
+.system-codes-status button + button {
+  border-left: 1px solid #e4dced;
+}
+
+.system-codes-status button.is-active {
+  background: #eee8f4;
+  color: #2e1065;
+  font-weight: 850;
+}
+
+.system-codes-status button:focus-visible {
+  outline: 2px solid #6d28d9;
+  outline-offset: -2px;
+}
+
+.system-codes-total {
+  margin-left: auto;
+  color: #6f6280;
+  font-size: 0.84rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+/* 筆電窄一點時，編輯面板移到列表上方 */
+@media (max-width: 1080px) {
+  .system-codes-layout.has-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .system-codes-editor {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .system-codes-hero,
+  :deep(.panel-card--accent) {
+    padding: 18px;
+  }
+
+  .system-codes-hero__title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .system-codes-hero__title h1 {
+    font-size: 1.45rem;
+  }
+
+  .system-codes-tab {
+    min-width: 0;
+  }
+
+  .system-codes-total {
+    margin-left: 0;
+  }
+}

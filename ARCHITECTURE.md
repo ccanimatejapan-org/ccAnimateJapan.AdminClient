@@ -16,6 +16,8 @@
   - `src/modules/inventory/utils/inventoryProductGroups.js`（行內常數 `ACTIVITY_STATUS_ENDED = 4`，對應後端 `ActivityEnum.Ended`；庫存清單用它判斷活動是否已結束，已結束活動的 0 / 0 商品不顯示）
   - `src/modules/order/utils/activityOrderStatus.js`（可下單 / 唯讀活動狀態；目前只有 `Started (3)` 可新建訂單，legacy `Preparing (1)` / `PreparationEnded (2)` 僅可讀）
   - `src/modules/wishPool/utils/wishPoolDecisions.js`（許願池回覆 `Pending` / `Opened` / `NotOpened`，與活動 `groupBuyStatus` 分開）
+  - `src/modules/systemCode/utils/systemCodeKinds.js`（出貨方式的地址類型 `ADDRESS_KIND_OPTIONS` 1 賣貨便 / 2 面交 / 3 宅配地址，權威在顧客端 WebAPI，後台只唯讀顯示）
+  - `src/modules/systemCode/utils/statusCodeReference.js`（系統代碼管理的「狀態碼參考」唯讀分頁：STATUS_CODES.md 的 11 組。標籤直接引用上面各鏡像檔，只有補運費的 `0`、地址類型、活動永久清理狀態寫在這支檔案裡；**新增 / 刪除一組狀態也要改這裡**）
 
 ## 目錄總覽
 
@@ -36,11 +38,12 @@ src/
 │  │                    #   useSessionExpiryWatcher、useColumnPreferences、useElementWidth（ResizeObserver 量元素寬度）
 │  ├─ stores/           # uiStore(Pinia,loading、全域錯誤彈窗)、authStore(Pinia)、authSession.js(token helper，含 JWT 過期判斷)
 │  ├─ utils/            # format、html、tableSort、tableColumns、detailNavigation、validation、formData、download、
-│  │                    #   clipboard、queryString、sessionWatcher、preferences（介面偏好存 localStorage，存取失敗回預設值；含 JSON 版 readJsonPreference / writeJsonPreference / removePreference）
+│  │                    #   clipboard、queryString、sessionWatcher、preferences（介面偏好存 localStorage，存取失敗回預設值；含 JSON 版 readJsonPreference / writeJsonPreference / removePreference）、
+│  │                    #   systemCodeOptions（作品 / 活動種類 / 商品種類 / 出貨方式下拉的「已停用」過濾與標示，見「功能備註：系統代碼管理」）
 │  └─ constants/        # routes.js（ROUTE_NAMES）、navigation.js（左側選單分組；登入頁品牌圖塊也用它的圖示與模組色）、imageTypes.js（上傳圖片允許的格式，各圖片選擇器共用）、productLimits.js（商品 / 庫存手動輸入數值的上限，鏡像後端 `ProductValueLimits`）、actionIcons.js（只放圖示的動作按鈕用的圖示路徑，搭配 `components/ActionIcon.vue`）
 └─ modules/             # 功能模組
    ├─ dashboard/  auth/  activity/  activityProduct/
-   └─ animateType/  inventory/  order/  report/  wishPool/  customer/  search/
+   └─ systemCode/  inventory/  order/  report/  wishPool/  customer/  search/
 ```
 
 每個模組內部結構（依需要）：
@@ -100,8 +103,9 @@ XxxPage.vue (orchestration)
   - `inventory → activityProduct`：api（`activityProductApi`）與 utils（`productMapper`、`productFilters`、`productPricing`、`productTableColumns`）；`inventory` 目前沒有 import `order`。
   - `order → activity`：utils（`activityMapper`，含活動狀態 `ActivityEnum`）。
   - `report → activity`（utils：`activityMapper`）與 `report → order`（utils：`orderStatuses`）。
-  - `customer → order`（components：`OrderStatusChip`，訂單狀態標籤）、`dashboard → order`（components：`OrderStatusChip`；utils：`orderDisplay`，首頁兩週內的訂單）與 `dashboard → activity`（utils：`activityMapper`，待辦活動的預購 / 現貨與活動狀態文字）、`activityProduct → activity`（`activityApi`）、`activity → animateType`（`animateTypeApi`）。
+  - `customer → order`（components：`OrderStatusChip`，訂單狀態標籤）、`dashboard → order`（components：`OrderStatusChip`；utils：`orderDisplay`，首頁兩週內的訂單）與 `dashboard → activity`（utils：`activityMapper`，待辦活動的預購 / 現貨與活動狀態文字）、`activityProduct → activity`（`activityApi`）、`activity → systemCode`（`systemCodeApi` 的 `listAnimateTypes`）。
   - `search → order`（api：`listOrders`；utils：`orderDisplay`、`orderStatuses`）與 `search → customer`（api：`listCustomers`；utils：`customerFilters`）：Ctrl K 全域搜尋同時查訂單與顧客。
+  - `systemCode → activity`（utils：`activityMapper`）、`systemCode → order`（utils：`orderStatuses`）、`systemCode → wishPool`（utils：`wishPoolDecisions`）：只有 `utils/statusCodeReference.js`（狀態碼參考分頁）用，直接拿各模組的狀態常數，標籤才和其他頁面一致。
   - `layouts/DefaultLayout.vue → order`（`stores/newOrdersStore`，未處理訂單輪詢與選單徽章）、`→ dashboard`（`stores/dashboardSummaryStore`，庫存 / 許願池徽章）、`→ search`（`components/GlobalSearchDialog`、`utils/globalSearch`）；layout 不屬於 `shared/`，可以 import 模組。
   新增此類相依前先想清楚方向，避免循環；上面清單與實際不符時請一併更新。
 
@@ -118,7 +122,7 @@ XxxPage.vue (orchestration)
 - route name：`ROUTE_NAMES.XXX`。
 
 ## 既有模組
-`dashboard`（今日待辦）、`auth`（登入；左側淺色品牌面板＝方眼點底 + 錯落的圖塊（標誌 + `shared/constants/navigation` 的 `MODULE_NAV_ITEMS` 各模組圖示與代表色，跟側欄同一份）+ 系統名稱，不放說明文字；窄螢幕只剩標誌頂列）、`activity`（活動）、`activityProduct`（活動商品）、`animateType`（作品/動漫種類）、`inventory`（庫存）、`order`（訂單）、`customer`（顧客）、`report`（報表分析）、`wishPool`（許願池）、`search`（Ctrl K 全域搜尋，沒有自己的頁面）。
+`dashboard`（今日待辦）、`auth`（登入；左側淺色品牌面板＝方眼點底 + 錯落的圖塊（標誌 + `shared/constants/navigation` 的 `MODULE_NAV_ITEMS` 各模組圖示與代表色，跟側欄同一份）+ 系統名稱，不放說明文字；窄螢幕只剩標誌頂列）、`activity`（活動）、`activityProduct`（活動商品）、`systemCode`（系統代碼管理：作品 / 活動種類 / 商品種類 / 出貨方式，加上唯讀的狀態碼參考）、`inventory`（庫存）、`order`（訂單）、`customer`（顧客）、`report`（報表分析）、`wishPool`（許願池）、`search`（Ctrl K 全域搜尋，沒有自己的頁面）。
 
 ## 功能備註：左側選單
 
@@ -292,3 +296,16 @@ XxxPage.vue (orchestration)
 - **異動明細可刪紀錄**（`ProductStockTransactionHistoryDialog.vue` + `useStockTransactionHistory`）：每列右邊「刪除」→ 明細視窗上方出現確認列（不另開視窗），確定後呼叫 `POST /api/product-stock-transactions/{id}/delete`，成功就重新載入明細與商品清單（`onChanged: refreshProducts`）並在頁面上方顯示成功訊息；失敗訊息顯示在確認列。規則都在後端：進貨刪了會讓庫存變負數回 409（顯示後端訊息）；出貨只刪紀錄、訂單仍維持已出貨（確認列文字 `getStockTransactionDeleteNote` 照這個規則寫，後端改了要一起改）。
 - **異動明細可行內編輯**（同上兩個檔案）：每列「編輯」→ 該列數字欄變輸入框，Enter / ✓ 儲存、Esc / ✕ 取消，提示與錯誤訊息顯示在表格上方。**進貨**可改數量與單位成本；**出貨**只能改單位售價（數量與訂單綁定，要更正請刪除後重新出貨）。呼叫 `POST /api/product-stock-transactions/{id}/update`，成功後與刪除一樣重新載入明細與商品清單。編輯與刪除互斥（同時只會有一列在編輯或等待刪除確認，儲存 / 刪除中其他按鈕停用）；沒改任何值直接結束編輯不打 API。前端驗證與 payload 在 `stockTransactionRules.js`（`getStockTransactionEditError`、`buildStockTransactionUpdatePayload`），鏡像後端 `UpdateProductStockTransactionHandler`；進貨數量改小會讓庫存變負數回 409（顯示後端訊息）。
 - **庫存清單重整不跳回頂端**：`useInventoryProducts` 有兩種載入。`loadProducts` 只用在初次進頁，會把清單換成「正在載入商品...」；新增進出貨、明細修改或刪除之後改用 `refreshProducts`（背景重整），舊清單留在畫面上直接換資料、不卸載，所以捲動位置、活動展開狀態與目前的現貨 / 預購分頁都維持原樣，背景重整失敗也保留舊清單、只顯示錯誤。兩者共用 request token，只採用最後一次請求的回應。
+
+## 功能備註：系統代碼管理（`systemCode` 模組）
+
+- **頁面**：`/system-codes/:kind`（`kind` = `animate-types` 作品 / `activity-types` 活動種類 / `product-types` 商品種類 / `delivery-types` 出貨方式 / `status-codes` 狀態碼參考；沒給或不認得導回作品）。舊網址 `/animate-types` 轉到作品分頁。同一頁分頁切換，進頁時四種可編輯的代碼一起載入（分頁上的數字＝啟用中筆數；狀態碼參考是前端常數、不打 API，分頁上標「唯讀」）。種類設定（說明、使用數欄位、停用影響、改名提醒、`canCreate`、`keepOneEnabled`、`hasAddressKind`）集中在 `utils/systemCodeKinds.js`，`key` 必須與後端 `SystemCodeKinds` 白名單一致。
+- **只做新增、改名、停用 / 重新啟用**：不排序、不實體刪除。列表每列：作品頭像、名稱、使用數（活動 / 商品 / 許願 / 訂單 / 會員地址，後端算）、**啟用開關**（`role="switch"`）、**編輯圖示**；右上角只有 **＋ 圖示**按鈕新增（`canCreate=false` 的種類不顯示）。新增 / 編輯在右側面板（≤1080px 移到列表上方）。停用要先確認（`SystemCodeDisableDialog` 列出使用數與停用後影響），重新啟用直接做。已停用的列變淡、編輯鍵停用（後端也擋，要先重新啟用）。
+- **出貨方式**（`delivery-types`）：**只能改名與停用 / 重新啟用，不開放新增**（後端 create 回 400）。每列名稱旁顯示地址類型（賣貨便 / 面交 / 宅配地址），編輯面板唯讀顯示、不能改。**至少要保留一個啟用中的**：最後一個啟用中的那列開關鎖住（`aria-disabled`，滑過提示原因，列上也寫「最後一個啟用中，不能停用」），判斷用 `systemCodeForm.isLastEnabledLocked`，要傳整份清單、不是篩選後的；後端停用時同一句 SQL 再檢查一次（回 409）。
+- **訂單表單怎麼處理已停用的出貨方式**：`orderApi.listDeliveryTypes` 帶 `includeDisabled=true`；`useOrderForm` 的 `selectableDeliveryTypes` 用 `getSelectableCodes(deliveryTypes, 這張訂單原本的出貨方式)`，新增訂單只列啟用中的（預設第一個啟用中的），編輯舊訂單時原本已停用的那筆仍可保留（`OrderFormDialog` 以 `formatCodeOptionLabel` 加註「（已停用）」）。後端 update 也只放行「原本那筆」，換成別的只能選啟用中的。前台（WebAPI）結帳與會員地址簿本來就只列啟用中的，不需要改。
+- **狀態碼參考**（`status-codes`，`components/StatusCodeReference.vue` + `utils/statusCodeReference.js`）：唯讀列出 STATUS_CODES.md 的 11 組（活動狀態、開團、運費模式、分攤規則、訂單、付款、訂單商品、補運費付款、地址類型、活動永久清理、許願池回覆），每組顯示 DB 欄位、值、顯示名稱、說明與「預設」標記；上方搜尋可比對名稱、欄位、值（`filterStatusCodeGroups`，群組名稱或欄位相符時整組列出）。這些值本身是業務規則（例如訂單狀態 ≥ 4 鎖商品），所以不開放編輯。
+- **名稱規則**（`utils/systemCodeForm.js`，鏡像後端 `SystemCodeRules`）：去空白後必填、≤100 字、同種類內不分大小寫不可重名（**含已停用**，因為商品匯入以名稱比對、作品圖片的 R2 key 以作品名命名）；只改大小寫不算重名。改名時面板顯示該種類的提醒（商品種類：舊匯入範本要重新下載）。
+- **API**：活動種類、商品種類、出貨方式走 `api/system-codes/{kind}`（JSON；出貨方式只有改名）；作品因為有圖片，新增 / 編輯仍走 `api/activities/animate-types`（multipart），停用 / 啟用四種共用 `api/system-codes/{kind}/{id}/disable|enable`。
+- **其他頁面怎麼處理已停用的代碼**：種類清單一律帶 `includeDisabled=true`（`activityApi.listActivityTypes`、`systemCodeApi.listAnimateTypes`、`activityProductApi.listProductTypes`），所以舊活動 / 商品用到已停用的種類時，表格與詳細資料仍顯示得出名稱。過濾規則集中在 `shared/utils/systemCodeOptions.js`：
+  - **新增 / 編輯表單**（活動的活動類型與動漫、商品的商品類型）用 `getSelectableCodes(items, 目前值)`：只列啟用中的，外加「目前已選的那筆」（編輯舊資料時不會被清掉）；商品表單以「商品原本的類型」為準（`useProductForm` 的 `selectableProductTypes`），新增商品的預設類型是第一個啟用中的。
+  - **篩選**（活動列表、活動商品、庫存）全部列出，已停用的加註「（已停用）」（`formatCodeOptionLabel`），方便找舊資料。

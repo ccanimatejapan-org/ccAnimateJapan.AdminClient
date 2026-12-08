@@ -134,8 +134,10 @@ const hasInfo = computed(() => Boolean(props.stripHtml(props.activity.info)))
       >
         <ActionIcon name="edit" />
       </button>
+      <!-- 商品管理用商品模組的綠色（#277867），跟活動紅的其他動作區隔 -->
       <button
-        class="drawer-action"
+        class="drawer-action drawer-action--primary"
+        style="--drawer-accent: #277867"
         type="button"
         title="商品管理"
         aria-label="商品管理"

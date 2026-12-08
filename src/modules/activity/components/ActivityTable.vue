@@ -127,9 +127,11 @@ const visibleColumns = computed(() => getVisibleColumns(props.columns))
                   :label="`編輯活動：${activity.name || '活動'}`"
                   @click="$emit('edit', activity)"
                 />
+                <!-- 商品管理用商品模組的綠色（#277867），跟活動紅的其他動作區隔 -->
                 <IconActionButton
                   icon="products"
-                  accent="#b84d55"
+                  primary
+                  accent="#277867"
                   :label="`商品管理：${activity.name || '活動'}`"
                   @click="$emit('manage-products', activity)"
                 />

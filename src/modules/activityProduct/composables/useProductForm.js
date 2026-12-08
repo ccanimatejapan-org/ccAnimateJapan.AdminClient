@@ -23,6 +23,7 @@ import {
   getSpotCopyAmountError,
 } from '@/modules/activityProduct/utils/productForm'
 import { getAdminToken } from '@/shared/stores/authSession'
+import { getEnabledCodes, getSelectableCodes } from '@/shared/utils/systemCodeOptions'
 
 const PRODUCT_IMAGE_LIMIT = 5
 const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024
@@ -73,10 +74,18 @@ export const useProductForm = ({
     return Number.isFinite(numberValue) && numberValue > 0 ? numberValue : fallback
   }
 
-  const getDefaultProductTypeId = () => productTypes.value[0]?.id || emptyForm.productTypeId
+  // 編輯時商品原本的類型；該類型已停用仍可保留（不強迫改掉），但新增 / 改選只能選啟用中的。
+  const originalProductTypeId = ref(null)
+
+  // productTypes 含已停用的（為了列表顯示名稱），表單下拉只給這份。
+  const selectableProductTypes = computed(() =>
+    getSelectableCodes(productTypes.value, originalProductTypeId.value),
+  )
+
+  const getDefaultProductTypeId = () => getEnabledCodes(productTypes.value)[0]?.id || emptyForm.productTypeId
 
   const hasSelectedProductType = computed(() =>
-    productTypes.value.some((productType) => productType.id === toNumber(form.productTypeId)),
+    selectableProductTypes.value.some((productType) => productType.id === toNumber(form.productTypeId)),
   )
 
   const canSaveProduct = computed(() => !isLoadingProductTypes.value && hasSelectedProductType.value)
@@ -144,6 +153,7 @@ export const useProductForm = ({
       productTypeId: getDefaultProductTypeId(),
     })
     editingProductId.value = null
+    originalProductTypeId.value = null
   }
 
   const openCreateDialog = () => {
@@ -156,6 +166,7 @@ export const useProductForm = ({
   const openEditDialog = (product) => {
     resetForm()
     editingProductId.value = product.id
+    originalProductTypeId.value = product.productTypeId || null
     imageUpload.existingImages.value = product.images || []
     Object.assign(form, {
       name: product.name,
@@ -358,6 +369,7 @@ export const useProductForm = ({
     copyDialogError,
     isDeleting,
     hasSelectedProductType,
+    selectableProductTypes,
     canSaveProduct,
     imageUpload,
     getDefaultProductTypeId,

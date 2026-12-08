@@ -1,6 +1,6 @@
 # ccAnimateJapan.AdminClient
 
-後台 Vue 3 管理介面。功能包含活動/商品、作品（動漫種類 animateType）管理、庫存異動、不分活動的訂單管理、顧客管理、報表分析，以及開團/運費模式設定。
+後台 Vue 3 管理介面。功能包含活動/商品、系統代碼管理（作品 animateType、活動種類、商品種類、出貨方式，以及唯讀的狀態碼參考）、庫存異動、不分活動的訂單管理、顧客管理、報表分析，以及開團/運費模式設定。
 
 狀態碼與開團說明見 [ARCHITECTURE.md](./ARCHITECTURE.md#狀態碼--開團跨-repo)；權威定義在後端 [`../ccAnimateJapan.AdminAPI/docs/STATUS_CODES.md`](../ccAnimateJapan.AdminAPI/docs/STATUS_CODES.md)。
 

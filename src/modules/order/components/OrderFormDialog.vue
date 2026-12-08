@@ -6,6 +6,7 @@ import ActionIcon from '@/shared/components/ActionIcon.vue'
 import IconButton from '@/shared/components/IconButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
 import { ORDER_ITEM_INFO_MAX_LENGTH } from '@/modules/order/utils/orderForm'
+import { formatCodeOptionLabel } from '@/shared/utils/systemCodeOptions'
 
 const props = defineProps({
   form: {
@@ -74,7 +75,7 @@ const getDeliveryTypeLabel = () => {
   if (!deliveryTypeId) return '請選擇配送方式'
 
   const deliveryType = props.deliveryTypes.find(({ id }) => Number(id) === deliveryTypeId)
-  return deliveryType?.name || `#${deliveryTypeId}`
+  return deliveryType ? formatCodeOptionLabel(deliveryType) : `#${deliveryTypeId}`
 }
 
 const getStatusLabel = (field, options) => {
@@ -145,7 +146,7 @@ const getShippingPaymentStatusLabel = () =>
               type="button"
               @click="selectOption('deliveryTypeId', deliveryType.id)"
             >
-              {{ deliveryType.name || `#${deliveryType.id}` }}
+              {{ formatCodeOptionLabel(deliveryType) }}
             </button>
           </CustomSelect>
         </div>

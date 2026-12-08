@@ -1,7 +1,7 @@
 import { apiBlob, httpClient } from '@/shared/api/httpClient'
 
 export const listProductTypes = async () => {
-  const response = await httpClient.get('/api/activities/product-types')
+  const response = await httpClient.get('/api/activities/product-types?includeDisabled=true')
   return response?.data || []
 }
 

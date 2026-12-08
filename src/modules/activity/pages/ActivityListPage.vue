@@ -35,6 +35,7 @@ import { useTablePagination } from '@/shared/composables/useTablePagination'
 import { NAV_ICON_PATHS } from '@/shared/constants/navigation'
 import { copyTextToClipboard } from '@/shared/utils/clipboard'
 import { sanitizeHtml, stripHtml } from '@/shared/utils/html'
+import { formatCodeOptionLabel } from '@/shared/utils/systemCodeOptions'
 
 const route = useRoute()
 const router = useRouter()
@@ -473,7 +474,7 @@ watch(
                   type="checkbox"
                   @change="toggleFilterType('activityTypeIds', activityType.id)"
                 />
-                <span>{{ activityType.name || `#${activityType.id}` }}</span>
+                <span>{{ formatCodeOptionLabel(activityType) }}</span>
               </label>
             </CustomSelect>
           </div>
@@ -500,7 +501,7 @@ watch(
                   type="checkbox"
                   @change="toggleFilterType('animateTypeIds', animateType.id)"
                 />
-                <span>{{ animateType.name || `#${animateType.id}` }}</span>
+                <span>{{ formatCodeOptionLabel(animateType) }}</span>
               </label>
             </CustomSelect>
           </div>

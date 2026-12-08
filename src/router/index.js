@@ -8,7 +8,7 @@ import orderRoutes from '@/modules/order/routes'
 import activityRoutes from '@/modules/activity/routes'
 import activityProductRoutes from '@/modules/activityProduct/routes'
 import inventoryRoutes from '@/modules/inventory/routes'
-import animateTypeRoutes from '@/modules/animateType/routes'
+import systemCodeRoutes from '@/modules/systemCode/routes'
 import reportRoutes from '@/modules/report/routes'
 import wishPoolRoutes from '@/modules/wishPool/routes'
 import customerRoutes from '@/modules/customer/routes'
@@ -46,7 +46,7 @@ const routes = [
           params: to.params,
         }),
       },
-      ...animateTypeRoutes,
+      ...systemCodeRoutes,
       ...inventoryRoutes,
       ...orderRoutes,
       ...reportRoutes,

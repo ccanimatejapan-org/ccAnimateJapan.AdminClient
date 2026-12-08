@@ -20,6 +20,7 @@ import { useDetailDrawer } from '@/shared/composables/useDetailDrawer'
 import { useDialogScrollLock } from '@/shared/composables/useDialogScrollLock'
 import { stripHtml } from '@/shared/utils/html'
 import { formatDateTime } from '@/shared/utils/format'
+import { formatCodeOptionLabel } from '@/shared/utils/systemCodeOptions'
 import { PRODUCT_STOCK_FILTERS, createEmptyProductFilters } from '@/modules/activityProduct/utils/productFilters'
 import { toNumber } from '@/modules/activityProduct/utils/productMapper'
 import { createProductTableColumns } from '@/modules/activityProduct/utils/productTableColumns'
@@ -411,7 +412,7 @@ onMounted(async () => {
                 type="button"
                 @click="selectProductType(productType.id)"
               >
-                {{ productType.name || `#${productType.id}` }}
+                {{ formatCodeOptionLabel(productType) }}
               </button>
             </CustomSelect>
           </div>

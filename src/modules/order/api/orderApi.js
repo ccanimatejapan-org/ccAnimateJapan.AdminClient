@@ -41,8 +41,10 @@ export const listOrderProducts = async () => {
   return response?.data || []
 }
 
+// 含已停用（isDelete=true），編輯舊訂單時才顯示得出原本的出貨方式；下拉選單用
+// shared/utils/systemCodeOptions 過濾（見 useOrderForm 的 selectableDeliveryTypes）。
 export const listDeliveryTypes = async () => {
-  const response = await httpClient.get('/api/orders/delivery-types')
+  const response = await httpClient.get('/api/orders/delivery-types?includeDisabled=true')
   return response?.data || []
 }
 

@@ -9,6 +9,7 @@ import {
   validateOrderForm,
 } from '@/modules/order/utils/orderForm'
 import { isOrderItemsLocked } from '@/modules/order/utils/orderStatuses'
+import { getEnabledCodes, getSelectableCodes } from '@/shared/utils/systemCodeOptions'
 
 export const useOrderForm = ({
   selectedActivityId,
@@ -29,6 +30,11 @@ export const useOrderForm = ({
   // 以「開啟編輯視窗時訂單已存的狀態」判斷：預購已完成（含）之後的訂單，商品與數量唯讀。
   // 視窗內改狀態下拉不會立刻解鎖；要改商品需先調回較早的狀態並存檔，再重新開啟。
   const isItemsLocked = ref(false)
+  // 訂單原本的出貨方式：即使已停用，編輯時仍可保留（後端也放行）；改成別的只能選啟用中的。
+  const originalDeliveryTypeId = ref(null)
+  const selectableDeliveryTypes = computed(() =>
+    getSelectableCodes(deliveryTypes.value, originalDeliveryTypeId.value),
+  )
 
   const formProductOptions = computed(() => {
     const optionsById = new Map(
@@ -65,7 +71,8 @@ export const useOrderForm = ({
     isItemsLocked.value = false
     selectedOrder.value = null
     orderForm.value = createEmptyOrderForm()
-    orderForm.value.deliveryTypeId = deliveryTypes.value[0]?.id || ''
+    originalDeliveryTypeId.value = null
+    orderForm.value.deliveryTypeId = getEnabledCodes(deliveryTypes.value)[0]?.id || ''
     formErrorMessage.value = ''
     isOrderDialogOpen.value = true
   }
@@ -81,6 +88,7 @@ export const useOrderForm = ({
       selectedOrder.value = detail
       editingOrderId.value = detail.id
       isItemsLocked.value = isOrderItemsLocked(detail.orderStatus)
+      originalDeliveryTypeId.value = detail.deliveryType?.id || null
       orderForm.value = {
         subscriberName: detail.subscriberName || '',
         subscriberEmail: detail.subscriberEmail || '',
@@ -164,6 +172,7 @@ export const useOrderForm = ({
     isSavingOrder,
     isItemsLocked,
     formProductOptions,
+    selectableDeliveryTypes,
     openCreateOrder,
     openEditOrder,
     closeOrderDialog,

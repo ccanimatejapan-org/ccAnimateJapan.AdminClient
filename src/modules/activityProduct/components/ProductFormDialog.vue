@@ -9,6 +9,7 @@ import MessageBlock from '@/shared/components/MessageBlock.vue'
 import ProductImagePicker from './ProductImagePicker.vue'
 import { toNumber } from '@/modules/activityProduct/utils/productMapper'
 import { MAX_JAPAN_COST, MAX_PRICE, MAX_RATE, MAX_STOCK_QUANTITY } from '@/shared/constants/productLimits'
+import { formatCodeOptionLabel } from '@/shared/utils/systemCodeOptions'
 
 const props = defineProps({
   form: {
@@ -35,6 +36,7 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // 頁面傳進來的是「可選」清單：啟用中的 + 編輯中商品原本的類型（可能已停用）
   productTypes: {
     type: Array,
     default: () => [],
@@ -80,7 +82,9 @@ const productTypeSelectLabel = computed(() => {
     (productType) => Number(productType.id) === Number(props.form.productTypeId),
   )
 
-  return selectedProductType?.name || (props.productTypes.length ? '請選擇商品類型' : '目前沒有商品類型')
+  return selectedProductType
+    ? formatCodeOptionLabel(selectedProductType)
+    : props.productTypes.length ? '請選擇商品類型' : '目前沒有可用的商品類型'
 })
 
 const toggleProductTypeSelect = () => {
@@ -153,7 +157,7 @@ const onPriceInput = (event) => {
               type="button"
               @click="selectProductType(productType.id)"
             >
-              {{ productType.name }}
+              {{ formatCodeOptionLabel(productType) }}
             </button>
           </CustomSelect>
         </FormField>

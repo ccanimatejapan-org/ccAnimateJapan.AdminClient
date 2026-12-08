@@ -6,7 +6,7 @@ import {
   listDeletedActivities as listDeletedActivitiesApi,
   restoreActivity as restoreActivityApi,
 } from '@/modules/activity/api/activityApi'
-import { listAnimateTypes as listAnimateTypesApi } from '@/modules/animateType/api/animateTypeApi'
+import { listAnimateTypes as listAnimateTypesApi } from '@/modules/systemCode/api/systemCodeApi'
 import { mapActivityFromApi } from '@/modules/activity/utils/activityMapper'
 import { getAdminToken } from '@/shared/stores/authSession'
 

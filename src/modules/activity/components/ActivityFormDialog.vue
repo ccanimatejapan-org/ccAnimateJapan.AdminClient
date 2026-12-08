@@ -17,6 +17,7 @@ import {
   toGroupBuyStatusText,
 } from '@/modules/activity/utils/activityMapper'
 import { ACTIVITY_FORM_MODES } from '@/modules/activity/utils/activityFormRules'
+import { formatCodeOptionLabel, getSelectableCodes } from '@/shared/utils/systemCodeOptions'
 
 defineProps({
   form: {
@@ -309,14 +310,15 @@ defineEmits([
             <button class="custom-select-option" type="button" @click="$emit('select-option', 'activityTypeId', '')">
               請選擇活動類型
             </button>
+            <!-- 只列啟用中的種類；舊活動原本選的已停用種類仍保留，避免編輯時被清掉 -->
             <button
-              v-for="activityType in activityTypes"
+              v-for="activityType in getSelectableCodes(activityTypes, form.activityTypeId)"
               :key="activityType.id"
               class="custom-select-option"
               type="button"
               @click="$emit('select-option', 'activityTypeId', activityType.id)"
             >
-              {{ activityType.name || `#${activityType.id}` }}
+              {{ formatCodeOptionLabel(activityType) }}
             </button>
           </CustomSelect>
         </FormField>
@@ -331,13 +333,13 @@ defineEmits([
               請選擇動漫
             </button>
             <button
-              v-for="animateType in animateTypes"
+              v-for="animateType in getSelectableCodes(animateTypes, form.animateTypeId)"
               :key="animateType.id"
               class="custom-select-option"
               type="button"
               @click="$emit('select-option', 'animateTypeId', animateType.id)"
             >
-              {{ animateType.name || `#${animateType.id}` }}
+              {{ formatCodeOptionLabel(animateType) }}
             </button>
           </CustomSelect>
         </FormField>

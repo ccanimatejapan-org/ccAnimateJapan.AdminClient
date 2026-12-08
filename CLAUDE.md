@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 專案概述
 
-ccAnimateJapan 的**後台管理介面**，技術棧 **Vue 3（Composition API）+ Vite + Pinia + axios**，採功能模組（feature-module）架構。功能：活動 / 商品、作品（動漫種類 animateType）、庫存異動、不分活動的訂單管理、顧客管理、報表分析（apexcharts）、開團 / 運費模式設定。資料來自後端 `ccAnimateJapan.AdminAPI`，登入採 JWT bearer。
+ccAnimateJapan 的**後台管理介面**，技術棧 **Vue 3（Composition API）+ Vite + Pinia + axios**，採功能模組（feature-module）架構。功能：活動 / 商品、系統代碼管理（作品 animateType、活動種類、商品種類：新增 / 改名 / 停用；出貨方式：改名 / 停用；狀態碼參考：唯讀）、庫存異動、不分活動的訂單管理、顧客管理、報表分析（apexcharts）、開團 / 運費模式設定。資料來自後端 `ccAnimateJapan.AdminAPI`，登入採 JWT bearer。
 
 **`ARCHITECTURE.md` 是本專案前端架構最完整、最權威的說明**（資料夾責任、模組邊界、資料流、命名、新功能放哪、狀態碼鏡像）。**做任何結構性調整前請先閱讀它。** 本文件只補「光看檔案結構不容易看出」的重點。
 

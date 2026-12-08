@@ -6,7 +6,7 @@ export const ROUTE_NAMES = {
   DASHBOARD: 'Dashboard',
   ACTIVITY: 'Activity',
   ACTIVITY_PRODUCTS: 'ActivityProducts',
-  ANIMATE_TYPES: 'AnimateTypes',
+  SYSTEM_CODES: 'SystemCodes',
   INVENTORY: 'Inventory',
   ORDERS: 'Orders',
   REPORTS: 'Reports',

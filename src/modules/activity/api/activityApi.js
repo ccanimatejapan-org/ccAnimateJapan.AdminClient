@@ -20,7 +20,7 @@ export const listDeletedActivities = async () => {
 }
 
 export const listActivityTypes = async () => {
-  const response = await httpClient.get('/api/activities/activity-types')
+  const response = await httpClient.get('/api/activities/activity-types?includeDisabled=true')
   return response?.data || []
 }
 

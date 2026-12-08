@@ -34,6 +34,7 @@ import { useActivityRateDefaults } from '@/modules/activityProduct/composables/u
 import { useProductForm } from '@/modules/activityProduct/composables/useProductForm'
 import { getAdminToken } from '@/shared/stores/authSession'
 import { stripHtml } from '@/shared/utils/html'
+import { formatCodeOptionLabel } from '@/shared/utils/systemCodeOptions'
 import { triggerBlobDownload } from '@/shared/utils/download'
 import { IMPORT_OUTCOME_UNKNOWN_MESSAGE } from '@/modules/activityProduct/utils/productImport'
 import {
@@ -110,6 +111,8 @@ const {
   copyDialogProduct,
   copyDialogError,
   canSaveProduct,
+  hasSelectedProductType,
+  selectableProductTypes,
   imageUpload,
   getDefaultProductTypeId,
   openCreateDialog,
@@ -316,7 +319,7 @@ const getFilterProductTypeLabel = () => {
     'productTypeIds',
     productTypes.value.map((productType) => ({
       value: productType.id,
-      label: productType.name || `#${productType.id}`,
+      label: formatCodeOptionLabel(productType),
     })),
     '選擇商品類型',
   )
@@ -358,10 +361,8 @@ const loadProductTypes = async () => {
     const responseProductTypes = await listProductTypes()
     productTypes.value = responseProductTypes.map(mapProductTypeFromApi)
 
-    const hasSelectedProductType = productTypes.value.some(
-      (productType) => productType.id === toNumber(form.productTypeId),
-    )
-    if (!hasSelectedProductType) {
+    // 目前選的類型不在可選清單（不存在或已停用）時，改回第一個啟用中的類型
+    if (!hasSelectedProductType.value) {
       form.productTypeId = getDefaultProductTypeId()
     }
   } catch (err) {
@@ -572,7 +573,7 @@ watch(
                   type="checkbox"
                   @change="toggleFilterValue('productTypeIds', productType.id)"
                 />
-                <span>{{ productType.name || `#${productType.id}` }}</span>
+                <span>{{ formatCodeOptionLabel(productType) }}</span>
               </label>
             </CustomSelect>
           </div>
@@ -690,7 +691,7 @@ watch(
       :is-deleting="isDeleting"
       :error-message="errorMessage"
       :product-type-error-message="productTypeErrorMessage"
-      :product-types="productTypes"
+      :product-types="selectableProductTypes"
       :is-loading-product-types="isLoadingProductTypes"
       :can-submit="canSaveProduct"
       :product-images="productImageItems"
