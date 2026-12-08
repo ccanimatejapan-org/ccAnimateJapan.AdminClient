@@ -167,7 +167,7 @@ export const useOrderBulkSelection = ({
   // LINE 通知不改訂單狀態；仍走 finishBulkAction 重整，與其他批次操作一致（也順便清掉勾選）。
   const confirmBulkLine = async () => {
     if (isBulkSubmitting.value) return
-    const { orderIds, noLineCount, canceledCount } = linePlan.value
+    const { orderIds, noLineCount, statusSkippedCount } = linePlan.value
     if (orderIds.length === 0) return
 
     isBulkSubmitting.value = true
@@ -182,7 +182,7 @@ export const useOrderBulkSelection = ({
     )
 
     await finishBulkAction(
-      describeBulkLineResult({ sentCount, failures, noLineCount, canceledCount }),
+      describeBulkLineResult({ sentCount, failures, noLineCount, statusSkippedCount }),
       describeBulkFailures(failures, labelById, 'LINE 發送'),
     )
   }

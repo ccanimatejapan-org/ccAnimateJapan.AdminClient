@@ -1,16 +1,16 @@
 import { ORDER_STATUS_OPTIONS } from '@/modules/order/utils/orderStatuses'
+import { isArrivalLineNotificationStage, isLineNotificationStatus } from '@/modules/order/utils/orderDisplay'
 
 // 訂單列表勾選後的批次操作（純函式，方便測試）。
 // 規則與後端一致：
 // - 批次改狀態 POST /api/orders/bulk-status 只接受 3（顧客已付款）～ 7（訂單已完成），一次最多 200 筆；
 //   已取消（8）的訂單一律跳過，不提供批次取消。改為 3 時後端同時把付款狀態設為「款項已收到」。
 // - 確認信只能寄給狀態 1、2 的訂單（後端 MarkConfirmationEmailSentAsync 的守衛），其他狀態會被擋下。
-// - LINE 通知只能發給已綁定 LINE（列表的 hasLineAccount）且未取消的訂單（後端 SendOrderLineNotificationHandler
-//   對已取消回 409）；狀態 ≥ 6 發到貨 / 出貨聯絡卡片，之前發訂單確認卡片，不改訂單狀態。
+// - LINE 通知只能發給狀態 1、2、6 且已綁定 LINE（列表的 hasLineAccount）的訂單（後端
+//   OrderLineNotificationRules.CanSend，其他狀態回 409）；狀態 6 發到貨 / 出貨聯絡卡片，1、2 發訂單確認卡片，不改訂單狀態。
 export const MAX_BULK_ORDER_COUNT = 200
 
 const ORDER_STATUS_CUSTOMER_PAID = 3
-const ORDER_STATUS_SHIPPED_TO_CUSTOMER = 6
 const ORDER_STATUS_COMPLETED = 7
 const ORDER_STATUS_CANCELED = 8
 const CONFIRMATION_EMAIL_STATUSES = new Set([1, 2])
@@ -27,10 +27,10 @@ export const isCanceledOrder = (order) => Number(order?.orderStatus) === ORDER_S
 export const canSendConfirmationEmail = (order) =>
   CONFIRMATION_EMAIL_STATUSES.has(Number(order?.orderStatus))
 
-export const canSendLineNotification = (order) => order?.hasLineAccount === true && !isCanceledOrder(order)
+export const canSendLineNotification = (order) => order?.hasLineAccount === true && isLineNotificationStatus(order)
 
-// 與後端同規則：狀態 ≥ 6（已聯絡顧客出貨事項）發到貨卡片
-export const isLineArrivalCard = (order) => Number(order?.orderStatus) >= ORDER_STATUS_SHIPPED_TO_CUSTOMER
+// 與後端同規則：狀態 6（已聯絡顧客出貨事項）發到貨卡片
+export const isLineArrivalCard = isArrivalLineNotificationStage
 
 const toIdKey = (id) => Number(id)
 
@@ -90,16 +90,17 @@ export const planBulkConfirmationEmail = (selectedOrders) => {
   }
 }
 
-// 批次發 LINE：只發已綁定 LINE 且未取消的訂單；arrivalCount = 其中會收到到貨卡片（狀態 ≥ 6）的筆數
+// 批次發 LINE：只發狀態 1、2、6 且已綁定 LINE 的訂單；arrivalCount = 其中會收到到貨卡片（狀態 6）的筆數；
+// statusSkippedCount = 狀態不能發（3～5、7、已取消）的筆數；noLineCount = 狀態可以發但未綁定 LINE 的筆數
 export const planBulkLineNotification = (selectedOrders) => {
   const orders = selectedOrders || []
   const sendable = orders.filter(canSendLineNotification)
-  const canceledCount = orders.filter(isCanceledOrder).length
+  const statusSkippedCount = orders.filter((order) => !isLineNotificationStatus(order)).length
   return {
     orderIds: sendable.map((order) => toIdKey(order.id)),
     arrivalCount: sendable.filter(isLineArrivalCard).length,
-    noLineCount: orders.length - sendable.length - canceledCount,
-    canceledCount,
+    noLineCount: orders.length - sendable.length - statusSkippedCount,
+    statusSkippedCount,
   }
 }
 
@@ -121,11 +122,11 @@ export const describeBulkEmailResult = ({ sentCount, failures = [], skippedCount
 }
 
 // 批次發 LINE 結果訊息
-export const describeBulkLineResult = ({ sentCount, failures = [], noLineCount = 0, canceledCount = 0 }) => {
+export const describeBulkLineResult = ({ sentCount, failures = [], noLineCount = 0, statusSkippedCount = 0 }) => {
   const parts = [`已發送 ${sentCount} 則 LINE 通知`]
   if (failures.length > 0) parts.push(`${failures.length} 筆發送失敗`)
   if (noLineCount > 0) parts.push(`${noLineCount} 筆未綁定 LINE，已略過`)
-  if (canceledCount > 0) parts.push(`${canceledCount} 筆已取消，已略過`)
+  if (statusSkippedCount > 0) parts.push(`${statusSkippedCount} 筆狀態不能發送 LINE，已略過`)
   return parts.join('；')
 }
 

@@ -5,6 +5,7 @@ import {
   formatOrderNumber,
   getLineNotificationActionLabel,
   isArrivalLineNotificationStage,
+  isLineNotificationStatus,
   isValidStorePickupUrl,
 } from './orderDisplay.js'
 
@@ -41,11 +42,11 @@ test('getLineNotificationActionLabel reflects the in-flight state of the current
   assert.equal(getLineNotificationActionLabel(order, 999), '發送 LINE 通知')
 })
 
-test('isArrivalLineNotificationStage is true only from 已聯絡顧客出貨事項 (6) onwards', () => {
-  for (const orderStatus of [1, 2, 3, 4, 5, '5']) {
+test('isArrivalLineNotificationStage is true only for 已聯絡顧客出貨事項 (6)', () => {
+  for (const orderStatus of [1, 2, 3, 4, 5, '5', 7, 8]) {
     assert.equal(isArrivalLineNotificationStage({ orderStatus }), false, `status ${orderStatus}`)
   }
-  for (const orderStatus of [6, 7, '6']) {
+  for (const orderStatus of [6, '6']) {
     assert.equal(isArrivalLineNotificationStage({ orderStatus }), true, `status ${orderStatus}`)
   }
   assert.equal(isArrivalLineNotificationStage({}), false)
@@ -54,19 +55,28 @@ test('isArrivalLineNotificationStage is true only from 已聯絡顧客出貨事�
   assert.equal(isArrivalLineNotificationStage(undefined), false)
 })
 
-test('getLineNotificationActionLabel sends the order confirmation card before status 6', () => {
-  for (const orderStatus of [1, 2, 3, 4, 5]) {
+test('isLineNotificationStatus allows only status 1, 2 and 6', () => {
+  for (const orderStatus of [1, 2, 6, '1', '6']) {
+    assert.equal(isLineNotificationStatus({ orderStatus }), true, `status ${orderStatus}`)
+  }
+  for (const orderStatus of [3, 4, 5, 7, 8, null]) {
+    assert.equal(isLineNotificationStatus({ orderStatus }), false, `status ${orderStatus}`)
+  }
+  assert.equal(isLineNotificationStatus(null), false)
+  assert.equal(isLineNotificationStatus({}), false)
+})
+
+test('getLineNotificationActionLabel sends the order confirmation card for status 1 and 2', () => {
+  for (const orderStatus of [1, 2]) {
     const order = { id: 265, memberLineUserId: 'U1234567890abcdef', orderStatus }
     assert.equal(getLineNotificationActionLabel(order), '發送 LINE 通知', `status ${orderStatus}`)
   }
 })
 
-test('getLineNotificationActionLabel sends the arrival / shipping card from status 6', () => {
-  for (const orderStatus of [6, 7]) {
-    const order = { id: 265, memberLineUserId: 'U1234567890abcdef', orderStatus }
-    assert.equal(getLineNotificationActionLabel(order), '發送 LINE 到貨／出貨通知', `status ${orderStatus}`)
-    assert.equal(getLineNotificationActionLabel(order, 999), '發送 LINE 到貨／出貨通知')
-  }
+test('getLineNotificationActionLabel sends the arrival / shipping card for status 6', () => {
+  const order = { id: 265, memberLineUserId: 'U1234567890abcdef', orderStatus: 6 }
+  assert.equal(getLineNotificationActionLabel(order), '發送 LINE 到貨／出貨通知')
+  assert.equal(getLineNotificationActionLabel(order, 999), '發送 LINE 到貨／出貨通知')
 })
 
 test('getLineNotificationActionLabel keeps the unbound and sending states ahead of the arrival stage', () => {
