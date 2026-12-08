@@ -15,17 +15,13 @@ test('ORDERABLE_ACTIVITY_STATUSES only covers started', () => {
 
 test('isActivityReadOnly is false only for started status', () => {
   assert.equal(isActivityReadOnly({ status: ActivityEnum.Started }), false)
-  assert.equal(isActivityReadOnly({ status: ActivityEnum.Preparing }), true)
   assert.equal(isActivityReadOnly({ status: ActivityEnum.NotStarted }), true)
-  assert.equal(isActivityReadOnly({ status: ActivityEnum.PreparationEnded }), true)
   assert.equal(isActivityReadOnly({ status: ActivityEnum.Ended }), true)
   assert.equal(isActivityReadOnly(null), false)
 })
 
-test('getActivityStatusBadge labels only the read-only statuses including legacy values', () => {
+test('getActivityStatusBadge labels only the read-only statuses', () => {
   assert.equal(getActivityStatusBadge({ status: ActivityEnum.NotStarted }), '尚未開始')
-  assert.equal(getActivityStatusBadge({ status: ActivityEnum.Preparing }), '準備中')
-  assert.equal(getActivityStatusBadge({ status: ActivityEnum.PreparationEnded }), '準備結束')
   assert.equal(getActivityStatusBadge({ status: ActivityEnum.Ended }), '已結束')
   assert.equal(getActivityStatusBadge({ status: ActivityEnum.Started }), '')
 })

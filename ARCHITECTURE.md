@@ -11,10 +11,10 @@
 - 權威登記表：[`../ccAnimateJapan.AdminAPI/docs/STATUS_CODES.md`](../ccAnimateJapan.AdminAPI/docs/STATUS_CODES.md)
 - 開團 / 運費 / 補運費怎麼運作：[`../ccAnimateJapan.AdminAPI/docs/GROUP_BUY.md`](../ccAnimateJapan.AdminAPI/docs/GROUP_BUY.md)
 - 本 repo 的狀態鏡像檔：
-  - `src/modules/activity/utils/activityMapper.js`（活動狀態 `ActivityEnum`、可讀狀態 `activityStatusDisplayOptions`、可寫狀態 `activityStatusOptions`、運費模式 `ShippingMode`、分攤規則 `ShippingShareRule`、開團狀態 `GroupBuyStatus` + 中文標籤）
+  - `src/modules/activity/utils/activityMapper.js`（活動狀態 `ActivityEnum` 0 尚未開始 / 1 進行中 / 2 已結束、選項 `activityStatusOptions`、運費模式 `ShippingMode`、分攤規則 `ShippingShareRule`、開團狀態 `GroupBuyStatus` + 中文標籤）
   - `src/modules/order/utils/orderStatuses.js`（訂單 / 付款 / 物流 / 訂單商品 / 補運費付款 各狀態；另含由狀態推出的規則 `isOrderItemsLocked`：訂單狀態 ≥ 4（預購已完成）之後不可再改訂單商品，鏡像後端 `OrderItemRules.AreItemsLocked`，**改後端閾值要同步改這裡**）
-  - `src/modules/inventory/utils/inventoryProductGroups.js`（行內常數 `ACTIVITY_STATUS_ENDED = 4`，對應後端 `ActivityEnum.Ended`；庫存清單用它判斷活動是否已結束，已結束活動的 0 / 0 商品不顯示）
-  - `src/modules/order/utils/activityOrderStatus.js`（可下單 / 唯讀活動狀態；目前只有 `Started (3)` 可新建訂單，legacy `Preparing (1)` / `PreparationEnded (2)` 僅可讀）
+  - `src/modules/inventory/utils/inventoryProductGroups.js`（行內常數 `ACTIVITY_STATUS_ENDED = 2`，對應後端 `ActivityEnum.Ended`；庫存清單用它判斷活動是否已結束，已結束活動的 0 / 0 商品不顯示）
+  - `src/modules/order/utils/activityOrderStatus.js`（可下單 / 唯讀活動狀態；只有 `Started (1)` 進行中可新建訂單，其他狀態僅可讀）
   - `src/modules/wishPool/utils/wishPoolDecisions.js`（許願池回覆 `Pending` / `Opened` / `NotOpened`，與活動 `groupBuyStatus` 分開）
   - `src/modules/systemCode/utils/systemCodeKinds.js`（出貨方式的地址類型 `ADDRESS_KIND_OPTIONS` 1 賣貨便 / 2 面交 / 3 宅配地址，權威在顧客端 WebAPI，後台只唯讀顯示）
   - `src/modules/systemCode/utils/statusCodeReference.js`（系統代碼管理的「狀態碼參考」唯讀分頁：STATUS_CODES.md 的 11 組。標籤直接引用上面各鏡像檔，只有補運費的 `0`、地址類型、活動永久清理狀態寫在這支檔案裡；**新增 / 刪除一組狀態也要改這裡**）
@@ -290,7 +290,7 @@ XxxPage.vue (orchestration)
 ## 功能備註：庫存顯示
 
 - 庫存頁由 `inventory` 模組透過 `GET /api/product-stock-transactions/inventory-products` 一次取得包含 `activityId`、`activityName`、`isPreOrder`、`activityStatus`（所屬活動狀態，**只有這支庫存清單端點會帶**）、庫存與有效訂購數量的扁平商品清單；切換畫面分類不重複呼叫 API。
-- 可見規則（`inventoryProductGroups.js` 的 `filterInventoryProductsByInventoryVisibility`）：庫存 `amount` 或訂購量 `orderedAmount` 不是 0 的商品一律顯示；**現貨商品庫存 0 也顯示**（活動未結束時），才能在這裡進貨——商品編輯的數量欄是唯讀的，庫存只能從庫存管理異動，所以複製活動產生或已賣完、庫存 0 的現貨商品不能被藏起來；預購商品庫存與訂購量皆為 0 時不顯示；已結束活動（`activityStatus = 4`，API 在庫存清單才帶這個欄位）的 0 / 0 商品也不顯示，避免清單雜亂。`activityStatus` 缺值（舊版後端）當作未結束。頁籤筆數、搜尋結果、活動分組與空狀態皆以過濾後的商品集合計算。API 列轉換在 `inventoryProductMapper.js`。
+- 可見規則（`inventoryProductGroups.js` 的 `filterInventoryProductsByInventoryVisibility`）：庫存 `amount` 或訂購量 `orderedAmount` 不是 0 的商品一律顯示；**現貨商品庫存 0 也顯示**（活動未結束時），才能在這裡進貨——商品編輯的數量欄是唯讀的，庫存只能從庫存管理異動，所以複製活動產生或已賣完、庫存 0 的現貨商品不能被藏起來；預購商品庫存與訂購量皆為 0 時不顯示；已結束活動（`activityStatus = 2`，API 在庫存清單才帶這個欄位）的 0 / 0 商品也不顯示，避免清單雜亂。`activityStatus` 缺值（舊版後端）當作未結束。頁籤筆數、搜尋結果、活動分組與空狀態皆以過濾後的商品集合計算。API 列轉換在 `inventoryProductMapper.js`。
 - 畫面先以「現貨／預購」頁籤區分 `isPreOrder`，再於頁籤內依活動分成可收合區塊。名稱、商品類型與庫存狀態篩選及欄位排序皆在前端套用。
 - 庫存頁不使用商品層級分頁；資料切分與活動分組規則集中於 `modules/inventory/utils/inventoryProductGroups.js`，活動區塊 UI 位於 `modules/inventory/components/InventoryActivityGroup.vue`。
 - **異動明細可刪紀錄**（`ProductStockTransactionHistoryDialog.vue` + `useStockTransactionHistory`）：每列右邊「刪除」→ 明細視窗上方出現確認列（不另開視窗），確定後呼叫 `POST /api/product-stock-transactions/{id}/delete`，成功就重新載入明細與商品清單（`onChanged: refreshProducts`）並在頁面上方顯示成功訊息；失敗訊息顯示在確認列。規則都在後端：進貨刪了會讓庫存變負數回 409（顯示後端訊息）；出貨只刪紀錄、訂單仍維持已出貨（確認列文字 `getStockTransactionDeleteNote` 照這個規則寫，後端改了要一起改）。

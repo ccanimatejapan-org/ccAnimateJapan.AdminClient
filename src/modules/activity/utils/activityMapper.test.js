@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 
 import {
   ActivityEnum,
-  activityStatusDisplayOptions,
   activityStatusOptions,
   dateTimeToIso,
   deriveShareRule,
@@ -11,8 +10,6 @@ import {
   isWritableActivityStatus,
   mapActivityFromApi,
   normalizeActivityStatus,
-  normalizeActivityStatusForDisplay,
-  normalizeWritableActivityStatus,
   ShippingMode,
   ShippingShareRule,
   toActivityPreOrderText,
@@ -24,40 +21,33 @@ import {
   toShippingShareRuleText,
 } from './activityMapper.js'
 
-test('ActivityEnum keeps legacy statuses readable while writable options only expose 0/3/4', () => {
+test('ActivityEnum and activityStatusOptions only expose 0/1/2', () => {
   assert.deepEqual(ActivityEnum, {
     NotStarted: 0,
-    Preparing: 1,
-    PreparationEnded: 2,
-    Started: 3,
-    Ended: 4,
+    Started: 1,
+    Ended: 2,
   })
   assert.deepEqual(
-    activityStatusDisplayOptions.map((option) => option.value),
-    [0, 1, 2, 3, 4],
-  )
-  assert.deepEqual(
     activityStatusOptions.map((option) => option.value),
-    [0, 3, 4],
+    [0, 1, 2],
   )
 })
 
-test('display normalization keeps legacy statuses; writable normalization rejects them', () => {
-  assert.equal(normalizeActivityStatusForDisplay(1), ActivityEnum.Preparing)
-  assert.equal(normalizeActivityStatusForDisplay('2'), ActivityEnum.PreparationEnded)
-  assert.equal(normalizeActivityStatus(1), ActivityEnum.Preparing)
-  assert.equal(normalizeActivityStatusForDisplay(99), ActivityEnum.NotStarted)
-  assert.equal(normalizeWritableActivityStatus(3), ActivityEnum.Started)
-  assert.equal(normalizeWritableActivityStatus(1), null)
-  assert.equal(isWritableActivityStatus(1), false)
-  assert.equal(isWritableActivityStatus(3), true)
+test('normalizeActivityStatus falls back to NotStarted; isWritableActivityStatus only accepts 0/1/2', () => {
+  assert.equal(normalizeActivityStatus('1'), ActivityEnum.Started)
+  assert.equal(normalizeActivityStatus(2), ActivityEnum.Ended)
+  assert.equal(normalizeActivityStatus(99), ActivityEnum.NotStarted)
+  assert.equal(isWritableActivityStatus(1), true)
+  assert.equal(isWritableActivityStatus(2), true)
+  assert.equal(isWritableActivityStatus(3), false)
+  assert.equal(isWritableActivityStatus(4), false)
 })
 
 test('toActivityStatusText and toActivityPreOrderText return the expected labels', () => {
-  assert.equal(toActivityStatusText(1), '活動準備中')
-  assert.equal(toActivityStatusText(2), '活動準備結束')
-  assert.equal(toActivityStatusText(3), '活動開始')
-  assert.equal(toActivityStatusText(99), '活動尚未開始')
+  assert.equal(toActivityStatusText(0), '尚未開始')
+  assert.equal(toActivityStatusText(1), '進行中')
+  assert.equal(toActivityStatusText(2), '已結束')
+  assert.equal(toActivityStatusText(99), '尚未開始')
   assert.equal(toActivityPreOrderText(true), '預購')
   assert.equal(toActivityPreOrderText(false), '現貨')
 })
@@ -81,7 +71,7 @@ test('mapActivityFromApi maps raw API fields into the view model', () => {
     id: 12,
     name: '夏祭',
     address: '東京',
-    status: 3,
+    status: 1,
     isPreOrder: true,
     info: '<p>note</p>',
     activityTypeId: 5,
@@ -96,8 +86,8 @@ test('mapActivityFromApi maps raw API fields into the view model', () => {
   assert.equal(mapped.id, 12)
   assert.equal(mapped.name, '夏祭')
   assert.equal(mapped.address, '東京')
-  assert.equal(mapped.status, 3)
-  assert.equal(mapped.statusText, '活動開始')
+  assert.equal(mapped.status, 1)
+  assert.equal(mapped.statusText, '進行中')
   assert.equal(mapped.isPreOrder, true)
   assert.equal(mapped.preOrderText, '預購')
   assert.equal(mapped.isEnded, false)

@@ -95,9 +95,9 @@ test('activity todo items only list what needs doing and link to the right page'
 
 test('normalize keeps the activity status and a valid end time', () => {
   const [activity] = normalizeDashboardSummary({
-    activities: [{ activityId: 3, activityStatus: '4', activeEndTime: '2026-11-28T12:00:00Z' }],
+    activities: [{ activityId: 3, activityStatus: '2', activeEndTime: '2026-11-28T12:00:00Z' }],
   }).activities
-  assert.equal(activity.activityStatus, 4)
+  assert.equal(activity.activityStatus, 2)
   assert.equal(activity.activeEndTime, '2026-11-28T12:00:00Z')
 
   const [broken] = normalizeDashboardSummary({ activities: [{ activityId: 3, activeEndTime: 'not a date' }] }).activities
@@ -121,14 +121,14 @@ test('primary action picks the most urgent todo for the row', () => {
 test('activity meta shows kind, status and deadline', () => {
   const end = new Date(2026, 10, 28, 20, 5)
   assert.equal(
-    describeActivityMeta({ isPreOrder: true, activityStatus: 4, activeEndTime: end.toISOString() }),
+    describeActivityMeta({ isPreOrder: true, activityStatus: 2, activeEndTime: end.toISOString() }),
     '預購 · 已結束 11/28',
   )
   assert.equal(
-    describeActivityMeta({ isPreOrder: false, activityStatus: 3, activeEndTime: end.toISOString() }),
-    '現貨 · 活動開始 · 11/28 20:05 截止',
+    describeActivityMeta({ isPreOrder: false, activityStatus: 1, activeEndTime: end.toISOString() }),
+    '現貨 · 進行中 · 11/28 20:05 截止',
   )
-  assert.equal(describeActivityMeta({ isPreOrder: false, activityStatus: 4, activeEndTime: null }), '現貨 · 已結束')
+  assert.equal(describeActivityMeta({ isPreOrder: false, activityStatus: 2, activeEndTime: null }), '現貨 · 已結束')
 })
 
 test('dashboard date uses the Chinese weekday', () => {

@@ -1,6 +1,6 @@
 import {
   ActivityEnum,
-  activityStatusDisplayOptions,
+  activityStatusOptions,
   GroupBuyStatus,
   ShippingMode,
   shippingModeOptions,
@@ -31,10 +31,8 @@ export const STATUS_CODE_GROUPS = Object.freeze([
     title: '活動狀態',
     field: 'activities.status',
     defaultValue: ActivityEnum.NotStarted,
-    description: '依活動開始 / 結束日期自動計算，不用手動改。只有「活動開始」可以下單。',
-    rows: fromOptions(activityStatusDisplayOptions, {
-      [ActivityEnum.Preparing]: '舊資料才會出現，不再產生',
-      [ActivityEnum.PreparationEnded]: '舊資料才會出現，不再產生',
+    description: '依活動開始 / 結束日期自動計算，不用手動改。只有「進行中」可以下單。',
+    rows: fromOptions(activityStatusOptions, {
       [ActivityEnum.Started]: '唯一可以下單的狀態',
     }),
   },
@@ -84,9 +82,11 @@ export const STATUS_CODE_GROUPS = Object.freeze([
     key: 'payment-status',
     title: '付款狀態',
     field: 'orders.paymentStatus',
-    defaultValue: 5,
-    description: '建單預設是 5（尚未付款），不是 0 或 1。損益報表只算「款項已收到」。值 3（退款處理中）已停用。',
-    rows: fromOptions(PAYMENT_STATUS_OPTIONS),
+    defaultValue: 1,
+    description: '建單預設 1（尚未付款）。損益報表只算 3（款項已收到）；2（顧客已回報）還沒對帳，算未收款。',
+    rows: fromOptions(PAYMENT_STATUS_OPTIONS, {
+      2: '顧客回報已匯款，等待對帳',
+    }),
   },
   {
     key: 'order-product-status',
@@ -101,7 +101,7 @@ export const STATUS_CODE_GROUPS = Object.freeze([
     title: '補運費付款狀態',
     field: 'orders.shippingPaymentStatus',
     defaultValue: 0,
-    description: '流團補運費用，沒有金流，都是人工標記。只有「已付款」才認列補運費收入。',
+    description: '流團補運費用，沒有金流，都是人工標記。只有「已付款」才認列補運費收入。訂單改成「顧客已付款」時，1 會自動改成 2。',
     rows: [{ value: 0, label: '無', note: '沒有補運費' }, ...fromOptions(SHIPPING_PAYMENT_STATUS_OPTIONS)],
   },
   {

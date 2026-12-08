@@ -165,7 +165,7 @@ export const buildActivityPrimaryAction = (activity) => {
   return null
 }
 
-// 活動名稱下方的說明：「預購 · 已結束 11/28」「現貨 · 活動開始 · 12/02 20:00 截止」
+// 活動名稱下方的說明：「預購 · 已結束 11/28」「現貨 · 進行中 · 12/02 20:00 截止」
 export const describeActivityMeta = (activity) => {
   const parts = [toActivityPreOrderText(activity.isPreOrder)]
   const endDate = toValidDate(activity.activeEndTime)

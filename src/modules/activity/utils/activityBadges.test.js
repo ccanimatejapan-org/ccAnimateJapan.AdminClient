@@ -5,9 +5,9 @@ import { getActivityStatusBadgeClass, getGroupBuyBadgeClass, getPreOrderBadgeCla
 test('activity status badge colors: not started / active / ended', () => {
   assert.equal(getActivityStatusBadgeClass(0), 'status-badge--not-started')
   assert.equal(getActivityStatusBadgeClass(1), 'status-badge--active')
-  assert.equal(getActivityStatusBadgeClass('3'), 'status-badge--active')
+  assert.equal(getActivityStatusBadgeClass('1'), 'status-badge--active')
   assert.equal(getActivityStatusBadgeClass(2), 'status-badge--ended')
-  assert.equal(getActivityStatusBadgeClass(4), 'status-badge--ended')
+  assert.equal(getActivityStatusBadgeClass(99), 'status-badge--not-started')
   assert.equal(getActivityStatusBadgeClass(undefined), 'status-badge--not-started')
 })
 

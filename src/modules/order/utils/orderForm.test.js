@@ -17,7 +17,7 @@ const makeValidForm = (overrides = {}) => ({
   subscriberBank: '12345',
   deliveryTypeId: 2,
   orderStatus: 1,
-  paymentStatus: 5,
+  paymentStatus: 1,
   items: [{ productId: 3, amount: 2, info: '' }],
   ...overrides,
 })
@@ -100,11 +100,11 @@ test('createOrderItemFromDetail keeps a long customer note when loading the edit
 })
 
 test('buildUpdateOrderPayload adds the status fields as numbers', () => {
-  const form = makeValidForm({ orderStatus: '3', paymentStatus: '2' })
+  const form = makeValidForm({ orderStatus: '3', paymentStatus: '3' })
   const payload = buildUpdateOrderPayload(form, 7)
 
   assert.equal(payload.orderStatus, 3)
-  assert.equal(payload.paymentStatus, 2)
+  assert.equal(payload.paymentStatus, 3)
   assert.equal(payload.activityId, 7)
 })
 

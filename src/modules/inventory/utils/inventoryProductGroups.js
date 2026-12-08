@@ -7,8 +7,8 @@ export const UNCLASSIFIED_ACTIVITY_ID = null
 export const UNCLASSIFIED_ACTIVITY_NAME = '未分類活動'
 export const UNNAMED_ACTIVITY_NAME = '未命名活動'
 
-// 活動狀態「已結束」，對應後端 ActivityEnum.Ended = 4（見 AdminAPI docs/STATUS_CODES.md）。
-const ACTIVITY_STATUS_ENDED = 4
+// 活動狀態「已結束」，對應後端 ActivityEnum.Ended = 2（見 AdminAPI docs/STATUS_CODES.md）。
+const ACTIVITY_STATUS_ENDED = 2
 
 const isPreOrderProduct = (product) => product?.isPreOrder === true
 const isEndedActivityProduct = (product) =>

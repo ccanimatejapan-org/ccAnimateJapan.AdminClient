@@ -10,9 +10,9 @@ export const ORDER_STATUS_OPTIONS = [
 ]
 
 export const PAYMENT_STATUS_OPTIONS = [
-  { value: 5, label: '尚未付款' },
-  { value: 1, label: '已寄送訂單確認信' },
-  { value: 2, label: '款項已收到' },
+  { value: 1, label: '尚未付款' },
+  { value: 2, label: '顧客已回報' },
+  { value: 3, label: '款項已收到' },
   { value: 4, label: '退款已完成' },
 ]
 

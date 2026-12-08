@@ -29,50 +29,32 @@ export const toInputDateTime = (value) => {
 
 export const dateTimeToIso = (value) => (value ? new Date(value).toISOString() : '')
 
+// 對應 AdminAPI Domain/Enums/ActivityEnum.cs；只有「進行中」可以下單。
 export const ActivityEnum = Object.freeze({
   NotStarted: 0,
-  Preparing: 1,
-  PreparationEnded: 2,
-  Started: 3,
-  Ended: 4,
+  Started: 1,
+  Ended: 2,
 })
 
-export const activityStatusDisplayOptions = Object.freeze([
-  { value: ActivityEnum.NotStarted, label: '活動尚未開始' },
-  { value: ActivityEnum.Preparing, label: '活動準備中' },
-  { value: ActivityEnum.PreparationEnded, label: '活動準備結束' },
-  { value: ActivityEnum.Started, label: '活動開始' },
-  { value: ActivityEnum.Ended, label: '活動結束' },
-])
-
-// 可寫入選項刻意排除 legacy Preparing (1)／PreparationEnded (2)。
 export const activityStatusOptions = Object.freeze([
-  { value: ActivityEnum.NotStarted, label: '活動尚未開始' },
-  { value: ActivityEnum.Started, label: '活動開始' },
-  { value: ActivityEnum.Ended, label: '活動結束' },
+  { value: ActivityEnum.NotStarted, label: '尚未開始' },
+  { value: ActivityEnum.Started, label: '進行中' },
+  { value: ActivityEnum.Ended, label: '已結束' },
 ])
 
-const activityStatusDisplayValues = new Set(activityStatusDisplayOptions.map((option) => option.value))
-const writableActivityStatusValues = new Set(activityStatusOptions.map((option) => option.value))
+const activityStatusValues = new Set(activityStatusOptions.map((option) => option.value))
 
-export const normalizeActivityStatusForDisplay = (value) => {
+export const isWritableActivityStatus = (value) => activityStatusValues.has(Number(value))
+
+// 不認得的值一律當作「尚未開始」。
+export const normalizeActivityStatus = (value) => {
   const status = Number(value)
-  return activityStatusDisplayValues.has(status) ? status : ActivityEnum.NotStarted
+  return activityStatusValues.has(status) ? status : ActivityEnum.NotStarted
 }
-
-export const normalizeWritableActivityStatus = (value) => {
-  const status = Number(value)
-  return writableActivityStatusValues.has(status) ? status : null
-}
-
-export const isWritableActivityStatus = (value) => writableActivityStatusValues.has(Number(value))
-
-// 保留向後相容的顯示正規化；不可用於表單可寫入狀態驗證。
-export const normalizeActivityStatus = normalizeActivityStatusForDisplay
 
 export const toActivityStatusText = (value) => {
-  const status = normalizeActivityStatusForDisplay(value)
-  return activityStatusDisplayOptions.find((option) => option.value === status)?.label || ''
+  const status = normalizeActivityStatus(value)
+  return activityStatusOptions.find((option) => option.value === status)?.label || ''
 }
 
 export const toActivityPreOrderText = (isPreOrder) => (isPreOrder ? '預購' : '現貨')
@@ -134,7 +116,7 @@ export const mapActivityFromApi = (
   activity,
   { fallbackActivityImage = defaultFallbackActivityImage } = {},
 ) => {
-  const status = normalizeActivityStatusForDisplay(activity.status)
+  const status = normalizeActivityStatus(activity.status)
   const isPreOrder = activity.isPreOrder === true
 
   const shippingMode = activity.shippingMode || ShippingMode.NoShipping

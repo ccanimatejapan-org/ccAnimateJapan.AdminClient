@@ -18,12 +18,7 @@ const activityListTabs = Object.freeze([
   {
     key: ACTIVITY_LIST_TAB_KEYS.upcomingOrInProgress,
     label: '尚未開始或進行中',
-    statusSet: Object.freeze([
-      ActivityEnum.NotStarted,
-      ActivityEnum.Preparing,
-      ActivityEnum.PreparationEnded,
-      ActivityEnum.Started,
-    ]),
+    statusSet: Object.freeze([ActivityEnum.NotStarted, ActivityEnum.Started]),
     emptyText: '目前沒有尚未開始或進行中的活動',
     tabId: createTabId(ACTIVITY_LIST_TAB_KEYS.upcomingOrInProgress),
     panelId: createPanelId(ACTIVITY_LIST_TAB_KEYS.upcomingOrInProgress),

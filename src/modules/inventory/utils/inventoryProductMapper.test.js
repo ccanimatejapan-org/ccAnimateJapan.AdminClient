@@ -10,7 +10,7 @@ test('mapInventoryProductFromApi keeps the activity name, mode and activity stat
     activityId: 5,
     activityName: '現貨活動',
     isPreOrder: false,
-    activityStatus: 3,
+    activityStatus: 1,
     amount: 0,
     orderedAmount: 0,
   })
@@ -18,7 +18,7 @@ test('mapInventoryProductFromApi keeps the activity name, mode and activity stat
   assert.equal(product.id, 11)
   assert.equal(product.activityName, '現貨活動')
   assert.equal(product.isPreOrder, false)
-  assert.equal(product.activityStatus, 3)
+  assert.equal(product.activityStatus, 1)
 })
 
 test('mapInventoryProductFromApi tolerates an older backend without activityStatus', () => {

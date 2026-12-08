@@ -52,7 +52,7 @@ test('createActivityTableColumns getValue functions read activity fields and inj
   assert.equal(getValue('name')({ name: '夏祭' }), '夏祭')
   assert.equal(getValue('name')({}), '')
   assert.equal(getValue('address')({ address: '東京' }), '東京')
-  assert.equal(getValue('status')({ statusText: '活動開始' }), '活動開始')
+  assert.equal(getValue('status')({ statusText: '進行中' }), '進行中')
   assert.equal(getValue('preOrder')({ preOrderText: '預購' }), '預購')
   assert.equal(getValue('shippingMode')({ shippingModeText: '滿額免運' }), '滿額免運')
   assert.equal(getValue('groupBuyStatus')({ groupBuyStatusText: '募集中' }), '募集中')

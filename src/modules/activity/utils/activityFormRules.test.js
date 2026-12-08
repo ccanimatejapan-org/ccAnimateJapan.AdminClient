@@ -130,7 +130,7 @@ test('copy mode resets in-stock group-buy status to NotRequired', () => {
   assert.equal(copy.groupBuyStatus, GroupBuyStatus.NotRequired)
 })
 
-test('validation requires official shipping only for pre-order activities and rejects legacy status writes', () => {
+test('validation requires official shipping only for pre-order activities; unknown status falls back to NotStarted', () => {
   const preOrderMissingOfficialShipping = validateActivityFormValues({
     form: validBaseForm({
       isPreOrder: true,
@@ -147,16 +147,16 @@ test('validation requires official shipping only for pre-order activities and re
     '請填寫：官方出貨期間。',
   )
 
-  const inStockWithLegacyStatus = validateActivityFormValues({
-    form: validBaseForm({
-      isPreOrder: false,
-      status: ActivityEnum.Preparing,
-    }),
-    hasSelectedImageFile: false,
-  })
+  const unknownStatusForm = validBaseForm({ isPreOrder: false, status: 3 })
 
-  assert.equal(inStockWithLegacyStatus.isValid, false)
-  assert.deepEqual(inStockWithLegacyStatus.missingFields, ['活動狀態'])
+  assert.equal(
+    normalizeActivityFormValuesForMode(unknownStatusForm, ACTIVITY_FORM_MODES.edit).status,
+    ActivityEnum.NotStarted,
+  )
+  assert.equal(
+    validateActivityFormValues({ form: unknownStatusForm, hasSelectedImageFile: false }).isValid,
+    true,
+  )
 })
 
 test('validation rejects shipping amounts and group-buy threshold above the max (M-05)', () => {

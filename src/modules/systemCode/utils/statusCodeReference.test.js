@@ -36,10 +36,10 @@ test('every group has labelled rows and a default that is one of its values', ()
 test('values mirror the backend registry', () => {
   const valuesOf = (key) => STATUS_CODE_GROUPS.find((group) => group.key === key).rows.map((row) => row.value)
 
-  assert.deepEqual(valuesOf('activity-status'), [0, 1, 2, 3, 4])
+  assert.deepEqual(valuesOf('activity-status'), [0, 1, 2])
   assert.deepEqual(valuesOf('group-buy-status'), ['NotRequired', 'Recruiting', 'Formed', 'Failed'])
   assert.deepEqual(valuesOf('order-status'), [1, 2, 3, 4, 5, 6, 7, 8])
-  assert.deepEqual([...valuesOf('payment-status')].sort(), [1, 2, 4, 5])
+  assert.deepEqual(valuesOf('payment-status'), [1, 2, 3, 4])
   assert.deepEqual(valuesOf('shipping-payment-status'), [0, 1, 2])
   assert.deepEqual(valuesOf('address-kind'), [1, 2, 3])
   assert.deepEqual(valuesOf('wish-pool-decision'), ['Pending', 'Opened', 'NotOpened'])

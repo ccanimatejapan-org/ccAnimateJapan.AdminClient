@@ -103,7 +103,7 @@ test('hides pre-order products whose amount and orderedAmount are both zero', ()
 // 複製活動產生或已賣完、庫存 0 的現貨商品，必須能在庫存管理看到，才能進貨（商品編輯裡的數量欄是唯讀的，庫存只能從這裡異動）。
 test('keeps ready-stock products with zero stock so they can be stocked in', () => {
   const products = [
-    { id: 1, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 3 },
+    { id: 1, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 1 },
     { id: 2, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 0 },
     { id: 3, amount: 0, orderedAmount: 0 },
     { id: 4, isPreOrder: null, amount: 0, orderedAmount: 0, activityStatus: null },
@@ -115,11 +115,11 @@ test('keeps ready-stock products with zero stock so they can be stocked in', () 
   )
 })
 
-test('hides zero-stock ready-stock products only once their activity has ended (status 4)', () => {
+test('hides zero-stock ready-stock products only once their activity has ended (status 2)', () => {
   const products = [
-    { id: 1, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 4 },
-    { id: 2, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: '4' },
-    { id: 3, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 3 },
+    { id: 1, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 2 },
+    { id: 2, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: '2' },
+    { id: 3, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 1 },
   ]
 
   assert.deepEqual(
@@ -130,9 +130,9 @@ test('hides zero-stock ready-stock products only once their activity has ended (
 
 test('keeps products of an ended activity that still have stock or ordered quantity', () => {
   const products = [
-    { id: 1, isPreOrder: false, amount: 5, orderedAmount: 0, activityStatus: 4 },
-    { id: 2, isPreOrder: false, amount: 0, orderedAmount: 3, activityStatus: 4 },
-    { id: 3, isPreOrder: true, amount: 0, orderedAmount: 3, activityStatus: 4 },
+    { id: 1, isPreOrder: false, amount: 5, orderedAmount: 0, activityStatus: 2 },
+    { id: 2, isPreOrder: false, amount: 0, orderedAmount: 3, activityStatus: 2 },
+    { id: 3, isPreOrder: true, amount: 0, orderedAmount: 3, activityStatus: 2 },
   ]
 
   assert.deepEqual(
@@ -156,7 +156,7 @@ test('keeps products with either amount or orderedAmount non-zero, including neg
 
 test('counts only visible products for ready and pre-order modes', () => {
   const products = [
-    { id: 1, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 4 },
+    { id: 1, isPreOrder: false, amount: 0, orderedAmount: 0, activityStatus: 2 },
     { id: 2, isPreOrder: false, amount: 0, orderedAmount: 10 },
     { id: 3, isPreOrder: true, amount: -4, orderedAmount: 0 },
     { id: 4, isPreOrder: true, amount: 0, orderedAmount: 0 },

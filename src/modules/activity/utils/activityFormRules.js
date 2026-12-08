@@ -6,7 +6,7 @@ import {
   dateTimeToIso,
   deriveShareRule,
   isWritableActivityStatus,
-  normalizeActivityStatusForDisplay,
+  normalizeActivityStatus,
   toInputDateTime,
 } from '@/modules/activity/utils/activityMapper'
 import { sanitizeHtml } from '@/shared/utils/html'
@@ -72,7 +72,7 @@ export const normalizeActivityFormValuesForMode = (values = {}, mode = ACTIVITY_
   const status =
     normalizedMode === ACTIVITY_FORM_MODES.copy
       ? ActivityEnum.NotStarted
-      : normalizeActivityStatusForDisplay(values.status)
+      : normalizeActivityStatus(values.status)
   const groupBuyStatus =
     normalizedMode === ACTIVITY_FORM_MODES.copy
       ? getGroupBuyStatusForActivityKind(isPreOrder)
@@ -117,7 +117,7 @@ export const mapActivityToActivityFormValues = (
     info: raw.info || '',
     status: isCopyMode
       ? ActivityEnum.NotStarted
-      : normalizeActivityStatusForDisplay(raw.status),
+      : normalizeActivityStatus(raw.status),
     isPreOrder,
     shippingMode,
     groupBuyThreshold: activity?.groupBuyThreshold ?? raw.groupBuyThreshold ?? 0,

@@ -12,7 +12,7 @@ import {
 test('finds the tab an activity belongs to by id', () => {
   const activities = [
     { id: 1, status: 0 },
-    { id: 2, status: 4 },
+    { id: 2, status: 2 },
     { id: 3, status: 99 },
   ]
 
@@ -35,42 +35,41 @@ test('has stable tab keys and a default key', () => {
   )
 })
 
-test('filters upcoming/in-progress including legacy readable statuses and ended activities by status', () => {
+test('filters upcoming/in-progress and ended activities by status', () => {
   const activities = [
     { id: 1, status: 0 },
     { id: 2, status: 1 },
     { id: 3, status: 2 },
-    { id: 4, status: 3 },
-    { id: 5, status: 4 },
+    { id: 4, status: 99 },
   ]
 
   assert.deepEqual(
     filterActivitiesByActivityListTab(activities, ACTIVITY_LIST_TAB_KEYS.upcomingOrInProgress).map(
       (activity) => activity.id,
     ),
-    [1, 2, 3, 4],
+    [1, 2],
   )
   assert.deepEqual(
     filterActivitiesByActivityListTab(activities, ACTIVITY_LIST_TAB_KEYS.ended).map(
       (activity) => activity.id,
     ),
-    [5],
+    [3],
   )
   assert.deepEqual(
     filterActivitiesByActivityListTab(activities, 'unknown').map((activity) => activity.id),
-    [1, 2, 3, 4],
+    [1, 2],
   )
 })
 
 test('returns active tab fallback, filtered counts and default counts with unknown keys', () => {
   const totalActivities = [
     { id: 1, status: 0 },
-    { id: 2, status: 3 },
-    { id: 3, status: 4 },
-    { id: 4, status: 4 },
-    { id: 5, status: 2 },
+    { id: 2, status: 1 },
+    { id: 3, status: 2 },
+    { id: 4, status: 2 },
+    { id: 5, status: 1 },
   ]
-  const filteredActivities = [{ id: 5, status: 2 }]
+  const filteredActivities = [{ id: 5, status: 1 }]
 
   assert.equal(
     getActivityListTabs({
@@ -101,10 +100,10 @@ test('returns active tab fallback, filtered counts and default counts with unkno
 test('returns active tab empty text for default and filtered-no-result cases', () => {
   const totalActivities = [
     { id: 1, status: 0 },
-    { id: 2, status: 4 },
+    { id: 2, status: 2 },
   ]
   const filteredActivities = [
-    { id: 2, status: 4 },
+    { id: 2, status: 2 },
   ]
 
   assert.equal(
@@ -135,7 +134,7 @@ test('returns active tab empty text for default and filtered-no-result cases', (
 
 test('does not mutate input arrays while filtering and counting', () => {
   const first = { id: 1, status: 0 }
-  const second = { id: 2, status: 4 }
+  const second = { id: 2, status: 2 }
   const frozenInput = Object.freeze([{ ...first }, { ...second }])
 
   const tabs = getActivityListTabs({
