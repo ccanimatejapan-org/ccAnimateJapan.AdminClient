@@ -11,7 +11,7 @@ const props = defineProps({
 
 defineEmits(['close', 'confirm'])
 
-const title = props.isDelete ? '停用顧客' : '恢復顧客'
+const title = props.isDelete ? '加入黑名單' : '解除黑名單'
 </script>
 
 <template>
@@ -21,10 +21,17 @@ const title = props.isDelete ? '停用顧客' : '恢復顧客'
         <h2 id="customer-confirm-title">{{ title }}</h2>
         <IconButton variant="soft-close" aria-label="關閉" :disabled="isSaving" @click="$emit('close')" />
       </div>
-      <p class="customer-confirm-copy">
-        <template v-if="isDelete">確定停用「{{ getCustomerDisplayName(customer) }}」？停用後不會刪除歷史訂單，只是從使用中名單隱藏。</template>
-        <template v-else>確定恢復「{{ getCustomerDisplayName(customer) }}」為使用中顧客？</template>
-      </p>
+      <div class="customer-confirm-copy">
+        <template v-if="isDelete">
+          <p>確定把「{{ getCustomerDisplayName(customer) }}」加入黑名單？</p>
+          <ul>
+            <li>對方進入商城只會看到「帳號目前無法使用」頁面，重新登入也一樣。</li>
+            <li>無法加入購物車或下單。</li>
+            <li>歷史訂單會保留，之後可以解除。</li>
+          </ul>
+        </template>
+        <p v-else>確定把「{{ getCustomerDisplayName(customer) }}」移出黑名單？對方下次進入商城就能正常瀏覽和下單。</p>
+      </div>
       <div class="customer-confirm-actions">
         <AppButton pill :disabled="isSaving" @click="$emit('close')">取消</AppButton>
         <button
@@ -34,7 +41,7 @@ const title = props.isDelete ? '停用顧客' : '恢復顧客'
           :disabled="isSaving"
           @click="$emit('confirm')"
         >
-          {{ isSaving ? '處理中...' : (isDelete ? '確認停用' : '確認恢復') }}
+          {{ isSaving ? '處理中...' : (isDelete ? '確認加入' : '確認解除') }}
         </button>
       </div>
     </section>
@@ -82,6 +89,13 @@ const title = props.isDelete ? '停用顧客' : '恢復顧客'
   color: #5a4030;
   line-height: 1.65;
   padding: 14px 16px;
+}
+.customer-confirm-copy p {
+  margin: 0;
+}
+.customer-confirm-copy ul {
+  margin: 8px 0 0;
+  padding-left: 1.25em;
 }
 .customer-confirm-actions {
   display: flex;

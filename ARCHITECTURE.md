@@ -104,7 +104,7 @@ XxxPage.vue (orchestration)
   - `order → activity`：utils（`activityMapper`，含活動狀態 `ActivityEnum`）。
   - `report → activity`（utils：`activityMapper`）與 `report → order`（utils：`orderStatuses`）。
   - `customer → order`（components：`OrderStatusChip`，訂單狀態標籤）、`dashboard → order`（components：`OrderStatusChip`；utils：`orderDisplay`，首頁兩週內的訂單）與 `dashboard → activity`（utils：`activityMapper`，待辦活動的預購 / 現貨與活動狀態文字）、`activityProduct → activity`（`activityApi`）、`activity → systemCode`（`systemCodeApi` 的 `listAnimateTypes`）。
-  - `search → order`（api：`listOrders`；utils：`orderDisplay`、`orderStatuses`）與 `search → customer`（api：`listCustomers`；utils：`customerFilters`）：Ctrl K 全域搜尋同時查訂單與顧客。
+  - `search → order`（api：`listOrders`；utils：`orderDisplay`、`orderStatuses`）與 `search → customer`（api：`listCustomers`；utils：`customerFilters`，顯示名稱與黑名單標籤）：Ctrl K 全域搜尋同時查訂單與顧客。
   - `systemCode → activity`（utils：`activityMapper`）、`systemCode → order`（utils：`orderStatuses`）、`systemCode → wishPool`（utils：`wishPoolDecisions`）：只有 `utils/statusCodeReference.js`（狀態碼參考分頁）用，直接拿各模組的狀態常數，標籤才和其他頁面一致。
   - `layouts/DefaultLayout.vue → order`（`stores/newOrdersStore`，未處理訂單輪詢與選單徽章）、`→ dashboard`（`stores/dashboardSummaryStore`，庫存 / 許願池徽章）、`→ search`（`components/GlobalSearchDialog`、`utils/globalSearch`）；layout 不屬於 `shared/`，可以 import 模組。
   新增此類相依前先想清楚方向，避免循環；上面清單與實際不符時請一併更新。
@@ -144,7 +144,7 @@ XxxPage.vue (orchestration)
   - 顧客（`customer/utils/customerTableColumns.js`）：Email、電話收起來，點顧客名稱開原本的顧客詳情視窗。
   - 許願池（`wishPool/utils/wishPoolTableColumns.js`）：顯示 許願商品（縮圖 + 作品 + 活動名稱）/ 支持數 / 開團決定 / 建立時間 / 操作；編號、商品圖片、商品連結收進 `wishPool/components/WishPoolDetailDrawer.vue`（藍色 `#2f6f8f`）。抽屜由 `WishPoolTable` 自己管理（`useDetailDrawer(sortedItems)` + `useDialogScrollLock`），表格與抽屜都能改開團決定。
   - 原本的「備註預覽 + 備註彈窗」（`ActivityNoteDialog` / `useNoteDialog`）已移除，備註改在抽屜內顯示（`sanitizeHtml`）。
-- **列操作選單** `shared/components/RowActionsMenu.vue`（訂單、顧客）：每列一個「⋯」按鈕，`items = [{ key, label, danger?, disabled? }]`，選了就 `select(key)`。危險動作（刪除 / 停用）一律放**最後**、紅字、上方分隔線。選單 teleport 到 body 用 fixed 定位（不被表格的 `overflow` 裁掉，下方放不下就往上開）；捲動、縮放視窗、點外面、Tab 都會關閉；方向鍵 / Home / End 移動，Esc 關閉並把焦點還給「⋯」。元件是多個根節點，不要從外面傳 class。
+- **列操作選單** `shared/components/RowActionsMenu.vue`（訂單、顧客）：每列一個「⋯」按鈕，`items = [{ key, label, danger?, disabled? }]`，選了就 `select(key)`。危險動作（刪除 / 加入黑名單）一律放**最後**、紅字、上方分隔線。選單 teleport 到 body 用 fixed 定位（不被表格的 `overflow` 裁掉，下方放不下就往上開）；捲動、縮放視窗、點外面、Tab 都會關閉；方向鍵 / Home / End 移動，Esc 關閉並把焦點還給「⋯」。元件是多個根節點，不要從外面傳 class。
 - **麵包屑** `shared/components/AppBreadcrumbs.vue`：`items = [{ label, to? }]`，最後一項是目前頁面。活動商品頁用它取代原本的 `router.back()` 返回鍵（首頁 / 活動與商品 / 活動名稱・商品管理），直接開網址或從別處進來也回得到正確的上一層。
 - **按鈕一律只放圖示、同一動作同一個圖示**：
   - 圖示路徑只有一份：`shared/constants/actionIcons.js`（`ACTION_ICON_PATHS`：edit / plus / trash / copy / link / check / close / ban / products / stockIn / stockOut / history / download / upload / mail / line / status / preorderDone / stocked / search / filterReset / columns / chevronLeft / chevronRight / menu / bell / logout），用 `shared/components/ActionIcon.vue` 畫。頁面標題的大圖示用 `navigation.js` 的 `NAV_ICON_PATHS`（與左側選單同一個圖），不要在頁面另外寫 path。`actionIcons.test.js` 會掃所有 `.vue`，用到不存在的圖示名稱會失敗。
@@ -254,6 +254,11 @@ XxxPage.vue (orchestration)
 - 結果分「訂單」「顧客」兩組（`buildSearchResultGroups`），↑ ↓ 在所有結果間移動（頭尾相接）、Enter 或點擊前往、Esc 關閉（捕獲階段處理並停止傳遞，不會連帶關掉底下的明細抽屜）。畫面上不放操作說明；還沒輸入時只剩輸入列，「每類只列前 6 筆」的提醒只在某一類剛好列滿時出現（`isResultLimited`）。訂單 → 訂單管理 `?activityId=&orderId=`（切到該活動並打開明細）；顧客 → 顧客管理 `?customerId=`（`CustomerListPage` 載入後打開該顧客詳情，已在顧客頁時網址變了也會處理）。關閉（沒前往結果）時焦點回到打開前的元素。
 - 輸入框用 combobox / listbox / option 的 ARIA 寫法（`aria-activedescendant` 指向目前結果）。
 
+## 功能備註：顧客黑名單
+
+- 顧客管理的「加入黑名單 / 解除黑名單」就是後端的停用 / 恢復（`DELETE` / restore，`members.isDelete`），沒有另外的欄位；後台畫面一律叫「黑名單」（分頁、狀態標籤 `getCustomerStatusLabel`、「⋯」選單、確認視窗、成功訊息、Ctrl K 搜尋結果）。
+- 加入黑名單後，前台（WebClient）不論是否重新登入都只會看到「帳號目前無法使用」頁，不能加購物車或下單；歷史訂單保留。行為與判斷方式見 WebAPI `docs/AUTH_API.md` 與 WebClient `ARCHITECTURE.md` 的「黑名單」一節。
+- 解除後，對方下次進入商城（黑名單頁每次打開都會向伺服器確認）就恢復正常。
 ## 靜態資源（assets / public）與 favicon
 
 - `src/assets/logo/brand-logo.jpg`：品牌 logo（與 WebClient `src/assets/logo/brand-logo.jpg` 同一張）。`index.html` 以 `<link rel="icon" type="image/jpeg" href="/src/assets/logo/brand-logo.jpg" />` 當瀏覽器分頁圖示，Vite build 時會處理成帶 hash 的資源。

@@ -126,14 +126,14 @@ export const useCustomers = ({ errorMessage, statusMessage }) => {
     try {
       if (isDelete) await deleteCustomer(id)
       else await restoreCustomer(id)
-      statusMessage.value = isDelete ? '顧客已停用。' : '顧客已恢復使用。'
+      statusMessage.value = isDelete ? '已加入黑名單。' : '已解除黑名單。'
       if (selectedCustomer.value?.profile?.id === id) {
         await openCustomer(id)
       }
       await loadCustomers()
       return true
     } catch (err) {
-      errorMessage.value = err?.message || (isDelete ? '停用顧客失敗' : '恢復顧客失敗')
+      errorMessage.value = err?.message || (isDelete ? '加入黑名單失敗' : '解除黑名單失敗')
       return false
     } finally {
       mutatingId.value = null

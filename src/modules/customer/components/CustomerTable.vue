@@ -29,14 +29,14 @@ const {
   getSortIndicator,
 } = useTableSort(computed(() => props.items), defaultColumns, { key: 'lastOrderedAt', direction: 'desc' })
 
-// 「⋯」選單：查看在前；停用（危險動作）放最後、紅字。已停用的顧客改成「恢復」（不是危險動作）。
+// 「⋯」選單：查看在前；加入黑名單（危險動作）放最後、紅字。黑名單中的顧客改成「解除黑名單」（不是危險動作）。
 const getRowMenuItems = (item) => {
   const isMutating = props.mutatingId === item.id
   return [
     { key: 'open', label: '查看顧客' },
     item.isDelete
-      ? { key: 'restore', label: '恢復顧客', disabled: isMutating }
-      : { key: 'delete', label: '停用顧客', danger: true, disabled: isMutating },
+      ? { key: 'restore', label: '解除黑名單', disabled: isMutating }
+      : { key: 'delete', label: '加入黑名單', danger: true, disabled: isMutating },
   ]
 }
 

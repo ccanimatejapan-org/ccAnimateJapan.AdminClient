@@ -1,7 +1,7 @@
 import { ROUTE_NAMES } from '@/shared/constants/routes'
 import { formatOrderNumber } from '@/modules/order/utils/orderDisplay'
 import { getOrderStatusLabel } from '@/modules/order/utils/orderStatuses'
-import { getCustomerDisplayName } from '@/modules/customer/utils/customerFilters'
+import { getCustomerDisplayName, getCustomerStatusLabel } from '@/modules/customer/utils/customerFilters'
 
 // Ctrl K / ⌘K 全域搜尋：同時查訂單（GET /api/orders?keyword=）與顧客（GET /api/customers?keyword=）。
 // 比對規則在後端：訂單比對訂購人、訂單編號、LINE 名稱、Email、#id；顧客比對顯示名稱、姓名、Email、電話。
@@ -48,7 +48,7 @@ const toCustomerResult = (customer) => ({
   subtitle: [customer.name && customer.name !== customer.displayName ? customer.name : '', customer.email, customer.phone]
     .filter(Boolean)
     .join(' · '),
-  meta: customer.isDelete ? '已刪除' : `${Number(customer.orderCount) || 0} 筆訂單`,
+  meta: customer.isDelete ? getCustomerStatusLabel(true) : `${Number(customer.orderCount) || 0} 筆訂單`,
   to: { name: ROUTE_NAMES.CUSTOMERS, query: { customerId: String(customer.id) } },
 })
 

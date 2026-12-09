@@ -52,6 +52,11 @@ test('order results link to the order in its activity; customer results open the
   assert.deepEqual(customer.to, { name: 'Customers', query: { customerId: '3' } })
 })
 
+test('blacklisted customers show 黑名單 instead of an order count', () => {
+  const [group] = buildSearchResultGroups({ customers: [{ id: 4, displayName: 'Ben', isDelete: true, orderCount: 5 }] })
+  assert.equal(group.items[0].meta, '黑名單')
+})
+
 test('each group is capped and empty groups are dropped', () => {
   const orders = Array.from({ length: SEARCH_RESULT_LIMIT + 3 }, (_, index) => ({ id: index + 1, orderStatus: 1 }))
   const groups = buildSearchResultGroups({ orders, customers: [] })
