@@ -17,7 +17,8 @@
   - `src/modules/order/utils/activityOrderStatus.js`（可下單 / 唯讀活動狀態；只有 `Started (1)` 進行中可新建訂單，其他狀態僅可讀）
   - `src/modules/wishPool/utils/wishPoolDecisions.js`（許願池回覆 `Pending` / `Opened` / `NotOpened`，與活動 `groupBuyStatus` 分開）
   - `src/modules/systemCode/utils/systemCodeKinds.js`（出貨方式的地址類型 `ADDRESS_KIND_OPTIONS` 1 賣貨便 / 2 面交 / 3 宅配地址，權威在顧客端 WebAPI，後台只唯讀顯示）
-  - `src/modules/systemCode/utils/statusCodeReference.js`（系統代碼管理的「狀態碼參考」唯讀分頁：STATUS_CODES.md 的 11 組。標籤直接引用上面各鏡像檔，只有補運費的 `0`、地址類型、活動永久清理狀態寫在這支檔案裡；**新增 / 刪除一組狀態也要改這裡**）
+  - `src/shared/constants/couponTypes.js`（優惠方式 `DISCOUNT_TYPE` 1 固定金額 / 2 百分比；發券 LINE 通知狀態 `COUPON_NOTIFICATION_STATUS` 1 待發送 / 2 已發送 / 3 發送失敗 / 4 不發送）與 `src/shared/constants/pointLedger.js`（點數原因 `POINT_LEDGER_REASON` 1 活動發點 / 2 取消／退款收回 / 3 後台手動調整 / 4 兌換扣點）；放 shared 是因為優惠券、顧客、活動等多個模組都會用到
+  - `src/modules/systemCode/utils/statusCodeReference.js`（系統代碼管理的「狀態碼參考」唯讀分頁：STATUS_CODES.md 的 14 組。標籤直接引用上面各鏡像檔，只有補運費的 `0`、地址類型、活動永久清理狀態寫在這支檔案裡；**新增 / 刪除一組狀態也要改這裡**）
 
 ## 目錄總覽
 
@@ -32,7 +33,8 @@ src/
 ├─ shared/              # 平台層（不依賴 modules/）
 │  ├─ api/              # httpClient.js(axios)、apiResponse.js
 │  ├─ components/       # 全站共用 UI（AppButton、FormField、PageShell、CustomSelect、ProductTable、
-│  │                    #   DetailDrawer、ProductDetailDrawer、RowActionsMenu、AppBreadcrumbs、ColumnPicker、ActionIcon…）
+│  │                    #   DetailDrawer、ProductDetailDrawer、RowActionsMenu、AppBreadcrumbs、ColumnPicker、ActionIcon、
+│  │                    #   ToggleSwitch（啟用 / 停用開關，role="switch"，模組色用 accent 傳入）…）
 │  ├─ composables/      # useTableSort、useTablePagination、useDetailDrawer、useDialogScrollLock、
 │  │                    #   useConfirmDialog、useImageUpload、useMultiImageUpload、useLeaveGuard、
 │  │                    #   useSessionExpiryWatcher、useColumnPreferences、useElementWidth（ResizeObserver 量元素寬度）
@@ -43,7 +45,7 @@ src/
 │  └─ constants/        # routes.js（ROUTE_NAMES）、navigation.js（左側選單分組；登入頁品牌圖塊也用它的圖示與模組色）、imageTypes.js（上傳圖片允許的格式，各圖片選擇器共用）、productLimits.js（商品 / 庫存手動輸入數值的上限，鏡像後端 `ProductValueLimits`）、actionIcons.js（只放圖示的動作按鈕用的圖示路徑，搭配 `components/ActionIcon.vue`）
 └─ modules/             # 功能模組
    ├─ dashboard/  auth/  activity/  activityProduct/
-   └─ systemCode/  inventory/  order/  report/  wishPool/  customer/  search/
+   └─ systemCode/  inventory/  order/  report/  wishPool/  customer/  search/  coupon/
 ```
 
 每個模組內部結構（依需要）：
@@ -105,6 +107,7 @@ XxxPage.vue (orchestration)
   - `report → activity`（utils：`activityMapper`）與 `report → order`（utils：`orderStatuses`）。
   - `customer → order`（components：`OrderStatusChip`，訂單狀態標籤）、`dashboard → order`（components：`OrderStatusChip`；utils：`orderDisplay`，首頁兩週內的訂單）與 `dashboard → activity`（utils：`activityMapper`，待辦活動的預購 / 現貨與活動狀態文字）、`activityProduct → activity`（`activityApi`）、`activity → systemCode`（`systemCodeApi` 的 `listAnimateTypes`）。
   - `search → order`（api：`listOrders`；utils：`orderDisplay`、`orderStatuses`）與 `search → customer`（api：`listCustomers`；utils：`customerFilters`）：Ctrl K 全域搜尋同時查訂單與顧客。
+  - `customer → coupon`（components：`IssueCouponDialog`，顧客詳情的「發券」；utils：`couponDisplay`，券的狀態標籤與台灣日期工具 `getTaiwanDateString` / `isValidDateString` / `formatTaiwanDate`，顧客詳情的優惠券清單與 `customer/utils/customerBirthday.js` 的生日檢查用；`inviteSettings` 的 `formatInviteMemberName`，`customer/utils/customerInvite.js` 顯示邀請人用；styles：`customer/components/PointAdjustDialog.vue` 以 `<style scoped lang="scss" src="../../coupon/styles/coupon-dialog.scss">` 共用優惠券對話框的外觀，這是相對路徑、Grep `@/modules` 找不到）。`coupon` 不 import `customer`。
   - `systemCode → activity`（utils：`activityMapper`）、`systemCode → order`（utils：`orderStatuses`）、`systemCode → wishPool`（utils：`wishPoolDecisions`）：只有 `utils/statusCodeReference.js`（狀態碼參考分頁）用，直接拿各模組的狀態常數，標籤才和其他頁面一致。
   - `layouts/DefaultLayout.vue → order`（`stores/newOrdersStore`，未處理訂單輪詢與選單徽章）、`→ dashboard`（`stores/dashboardSummaryStore`，庫存 / 許願池徽章）、`→ search`（`components/GlobalSearchDialog`、`utils/globalSearch`）；layout 不屬於 `shared/`，可以 import 模組。
   新增此類相依前先想清楚方向，避免循環；上面清單與實際不符時請一併更新。
@@ -122,11 +125,11 @@ XxxPage.vue (orchestration)
 - route name：`ROUTE_NAMES.XXX`。
 
 ## 既有模組
-`dashboard`（今日待辦）、`auth`（登入；左側淺色品牌面板＝方眼點底 + 錯落的圖塊（標誌 + `shared/constants/navigation` 的 `MODULE_NAV_ITEMS` 各模組圖示與代表色，跟側欄同一份）+ 系統名稱，不放說明文字；窄螢幕只剩標誌頂列）、`activity`（活動）、`activityProduct`（活動商品）、`systemCode`（系統代碼管理：作品 / 活動種類 / 商品種類 / 出貨方式，加上唯讀的狀態碼參考）、`inventory`（庫存）、`order`（訂單）、`customer`（顧客）、`report`（報表分析）、`wishPool`（許願池）、`search`（Ctrl K 全域搜尋，沒有自己的頁面）。
+`dashboard`（今日待辦）、`auth`（登入；左側淺色品牌面板＝方眼點底 + 錯落的圖塊（標誌 + `shared/constants/navigation` 的 `MODULE_NAV_ITEMS` 各模組圖示與代表色，跟側欄同一份）+ 系統名稱，不放說明文字；窄螢幕只剩標誌頂列）、`activity`（活動）、`activityProduct`（活動商品）、`systemCode`（系統代碼管理：作品 / 活動種類 / 商品種類 / 出貨方式，加上唯讀的狀態碼參考）、`inventory`（庫存）、`order`（訂單）、`customer`（顧客）、`report`（報表分析）、`wishPool`（許願池）、`search`（Ctrl K 全域搜尋，沒有自己的頁面）、`coupon`（優惠券與點數：券種、手動發券、已發出的券、點數兌換規則、邀請好友）。
 
 ## 功能備註：左側選單
 
-- **單一來源**：功能入口（名稱、路徑、圖示、代表色、分組）集中在 `src/shared/constants/navigation.js` 的 `NAV_GROUPS`。左側選單 `layouts/AppSidebar.vue` 依分組顯示（今日待辦／商品／銷售／分析與設定），登入頁品牌面板的圖塊用 `MODULE_NAV_ITEMS`（排除今日待辦本身）的圖示與代表色。首頁不再放功能入口卡片（功能都從選單進）。新增功能入口只改這個檔，`path` 要與模組 `routes.js` 一致（`navigation.test.js` 檢查 key / path 不重複、圖示存在）。
+- **單一來源**：功能入口（名稱、路徑、圖示、代表色、分組）集中在 `src/shared/constants/navigation.js` 的 `NAV_GROUPS`。左側選單 `layouts/AppSidebar.vue` 依分組顯示（今日待辦／商品／銷售／行銷／分析與設定），登入頁品牌面板的圖塊用 `MODULE_NAV_ITEMS`（排除今日待辦本身）的圖示與代表色。首頁不再放功能入口卡片（功能都從選單進）。新增功能入口只改這個檔，`path` 要與模組 `routes.js` 一致（`navigation.test.js` 檢查 key / path 不重複、圖示存在）。
 - **`label` vs `title`**：`label` 是選單上的短名稱（例如「訂單」），`title` 是完整功能名稱（例如「訂單管理」；原本給首頁卡片用，目前沒有畫面使用）。
 - **目前頁面標示**：`isNavItemActive(item, path)` 比對路徑本身與子路徑，所以 `/activities/42/products` 會標示「活動與商品」。
 - **外觀**：側欄是淺色（白底 + 右側細分隔線，跟白色頁首連成 L 形外框）。每個入口的圖示放在該模組代表色（`accent`）的淡色小圖塊裡，目前頁面整列淡染模組色、圖塊變實色——跟登入頁品牌圖塊同一套語彙。頁首（`DefaultLayout`）沿用同一套：10px 圓角搜尋框、登入者是頭像圖塊（名稱第一個字）+ 名稱、登出是無框按鈕（hover 淡灰底，同側欄「收合選單」）。頁首不放新訂單鈴鐺：未處理數看側欄訂單徽章，清單在首頁「兩週內的訂單」（未處理排最前面）。
@@ -193,7 +196,12 @@ XxxPage.vue (orchestration)
 
 **訂單顯示（`order` 模組 `OrderListPage.vue` + `orderColumns.js`）**
 
-- 訂單「金額 / 訂單總額」一律顯示後端算好的 **`grandTotal`（= 商品小計 `total` + 補運費 `shippingFee`）**，前端不自行加總；明細另列「商品小計 / 補運費」拆解（補運費 > 0 時）。列表排序基準也用 `grandTotal`。詳見 [後端計算顯示值] 原則。
+- 訂單「金額 / 訂單總額」一律顯示後端算好的 **`grandTotal`（= 商品小計 `total` − 優惠券折抵 `discountAmount` + 補運費 `shippingFee`）**，前端不自行加總；明細另列「商品小計 / 優惠券 / 補運費」拆解（有折抵或補運費 > 0 時，各列只在有值時出現）。列表排序基準也用 `grandTotal`。詳見 [後端計算顯示值] 原則。
+
+**報表 / 顧客金額口徑（`report`、`customer` 模組）**
+
+- 報表的營收類數字都由後端算好、口徑是「商品小計 − 優惠券折抵」（不含補運費）：`ReportKpiCards.vue` 多一張「優惠券折扣總額」（`kpis.discountTotal`），卡片下方的 `.kpi-note` 寫明口徑；損益（`utils/profitReport.js` + `MarginPanel.vue`）的「商品營收」已扣掉折抵，另有一列扣項「其中扣掉的優惠券折扣」（`discountAmount`，只在 > 0 時出現，顯示用、不再相減）與商品表的「優惠券折扣」欄（後端依各商品小計比例分攤）。熱銷商品的營收仍是未扣折扣的商品小計。
+- 顧客詳情的「累計消費」＝後端 `totalSpent`（商品小計 − 優惠券折抵 ＋ 補運費，不含已取消訂單），滑過提示寫明口徑。
 
 ## 功能備註：登入過期（JWT exp）
 
@@ -223,13 +231,17 @@ XxxPage.vue (orchestration)
   - **訂單列表上方的 `.store-pickup-bar`**（`.orders-header` 與 `.filter-panel` 之間，樣式在 `styles/order-list.scss`）：選了活動且位於「預購已完成」或「商品已入庫」分頁時一定顯示，其他分頁只在已設定連結時顯示。已設定時顯示連結（新分頁開啟，`rel="noopener noreferrer"`；只有通過 `isValidStorePickupUrl` 的值才綁 `href`）與「編輯賣貨便連結」，未設定時顯示提示與「設定賣貨便連結」。按鈕開啟 `ActivityStorePickupUrlDialog`（驗證後 `save` 帶出 trim 過的網址，留空即清除），頁面呼叫 `orderApi.updateActivityStorePickupUrl` → `POST /api/orders/activity/{id}/store-pickup-url`（body `{ storePickupUrl }`），成功後 `refreshOrderPage` 重整（活動列表帶回新值）、關閉視窗並顯示「已更新／已清除活動 7-11 賣貨便賣場連結」；失敗時錯誤顯示在視窗內並保留輸入。
   - 資料來源是活動列表 API（`/api/orders/activities`）每個活動的 `storePickupUrl` 欄位，前端不另外快取。
 - **訂單明細的位置**：點訂單編號（或「⋯」選單的「查看明細」）開明細，外框用 `shared/components/DetailDrawer`（橘色 `#c48445`，標題是訂單編號、上方小字 `ORDER #id`，有上一筆 / 下一筆）。訂單頁版面（`.orders-layout`，用 `shared/composables/useElementWidth` 量寬度）**≥ 1340px**（`ORDER_DETAIL_INLINE_MIN_WIDTH`＝活動欄 240 + 表格欄 684 + 明細 380 + 間距）時是 `inline` 模式：明細排在表格右邊、不蓋住表格、不鎖捲動；較窄時從右側滑出蓋在表格上（鎖捲動、焦點鎖在抽屜內）。兩種模式切換時 `DetailDrawer` 以 `key` 重新掛載，焦點與 Esc 行為才會跟著換。抽屜模式下開編輯 / 確認視窗時先把抽屜收起來（`isDetailRendered`），視窗關掉後再出現。
-- **訂單明細內容**（`components/OrderDetailPanel.vue`，只負責顯示與發出事件，動作仍由頁面處理）：最上方是帶 icon + 文字的按鈕列（編輯訂單 / 寄確認信 / LINE 通知 / 下載 PDF）；接著是**訂單進度條**：狀態 1–7 共 7 格（`utils/orderStatuses.js` 的 `ORDER_PROGRESS_STEPS` / `getOrderProgress`，已取消 `8` 不算一步、整條變灰），下方文字「第 n / 7 步：狀態名稱・付款：…」；再來是欄位清單：訂購人 / LINE 名稱（`memberDisplayName`）/ Email / 帳號後五碼 / 配送方式 / 收件電話（`recipientPhone`）/ 收件地址（`address`）/ 訂單狀態 / 建立時間，有補運費時多一列「自行補運費」；最後是商品清單與訂單總額（`grandTotal`，有補運費時列出「商品小計 / 補運費」）。收件電話與地址是顧客下單當下的快照，由後端 `GET /api/orders/{id}` 回傳，沒有值（後台自建、較早的訂單、面交無地址）顯示 `-`。
+- **訂單明細內容**（`components/OrderDetailPanel.vue`，只負責顯示與發出事件，動作仍由頁面處理）：最上方是帶 icon + 文字的按鈕列（編輯訂單 / 寄確認信 / LINE 通知 / 下載 PDF）；接著是**訂單進度條**：狀態 1–7 共 7 格（`utils/orderStatuses.js` 的 `ORDER_PROGRESS_STEPS` / `getOrderProgress`，已取消 `8` 不算一步、整條變灰），下方文字「第 n / 7 步：狀態名稱・付款：…」；再來是欄位清單：訂購人 / LINE 名稱（`memberDisplayName`）/ Email / 帳號後五碼 / 配送方式 / 收件電話（`recipientPhone`）/ 收件地址（`address`）/ 訂單狀態 / 建立時間，有補運費時多一列「自行補運費」，訂單用過券時多一列「優惠券」（券名＋`#memberCouponId`；券已退回時寫「已退回給顧客」），訂購會員在這個活動有點數紀錄時多一列「點數」（後端 `activityPointStatus`：`issued`「本活動已發 1 點」/ `revoked`「本活動的點數已收回」/ `revokedZero`「…已用掉，沒有扣回」；是**這位會員在這個活動**的狀態，同會員同活動的每張訂單都一樣，標籤走 `utils/orderDisplay.js` 的 `getActivityPointStatusLabel`，沒有紀錄不顯示）；最後是商品清單與訂單總額（`grandTotal`，有折抵或補運費時列出「商品小計 / 優惠券 −NT$… / 補運費」，折抵列標籤走 `utils/orderDisplay.js` 的 `getOrderDiscountLabel`，紅字 `.order-detail__discount`）。收件電話與地址是顧客下單當下的快照，由後端 `GET /api/orders/{id}` 回傳，沒有值（後台自建、較早的訂單、面交無地址）顯示 `-`。
 - **鍵盤切換**：明細開著時按 ↑ / ↓ 切換上一筆 / 下一筆（順序同表格目前排序；畫面上不放操作說明）。正在輸入框裡打字、開著視窗、按著修飾鍵，或其他元件已經處理掉這個按鍵（`defaultPrevented`，例如「⋯」選單裡的方向鍵）時不動作。已經開著明細時切換用 `getOrderDetail(id, { silent: true })`，不跳全域 loading 遮罩，明細面板自己變淡（`aria-busy`）。
 - **流程分頁籤**：分頁籤前面標步驟編號（1 尚未結單 → 5 已完成），後面顯示該階段的活動數。數字來自 `useOrders.loadTabSummaries`：頁面載入與 `refreshAfterOrderChange` 時，背景（`silent`）把每個分頁的 `/api/orders/activities?tab=` 都取一次存進 `activitiesByTab`；目前分頁用畫面上的活動列表，某分頁取失敗就不顯示它的數字（`tabActivityCounts` 為 `null`）。同一份資料也給 `findActivityTab(activityId)`：網址帶 `activityId` 進來、但活動不在目前分頁時（例如從活動商品頁的「訂單」頁籤進來），`applyRouteSelection` 先切到該活動所在的分頁再選取。網址另帶 `orderId` 時（首頁兩週內的訂單、顧客詳情的訂單、Ctrl K 全域搜尋），除了暫時標示那一列，也直接打開它的明細（先 `nextTick` 等換活動的 watcher 關掉舊明細，再開新的）。
 - **訂單狀態快速篩選**：搜尋框下方的 `components/OrderStatusFilter.vue` 是一排狀態膠囊（全部 + 待對帳 + 各狀態，附筆數），筆數以「已套用關鍵字搜尋」後的訂單計算（`buildOrderStatusFilterOptions(orders, selected)`；目前選的狀態就算 0 筆也保留，方便取消）。篩選值是 `''`（全部）、狀態碼，或 `ORDER_RECONCILE_FILTER`（`'reconcile'`），列表用 `matchesOrderStatusFilter` 套用（`useOrders.filteredOrders`）。**「待對帳」**＝訂單狀態 2 且付款狀態 2（顧客已在顧客端回填匯款後五碼，`isPendingReconciliation`），有符合的訂單才出現、排在「全部」後面，顏色用「要我處理」那組；與後端 `GET /api/orders?orderStatus=2&paymentStatus=2` 同條件（STATUS_CODES.md「待對帳」），改一邊要一起改。訂單列表是整個活動一次載入後在前端篩，所以不帶後端的 `paymentStatus` 參數。顏色與 `OrderStatusChip` 共用 `styles/_order-status-tones.scss` 的 `order-status-tones($block)` mixin，改顏色只改那裡。
 - **編輯 / 新增訂單表單**（`OrderFormDialog`、`utils/orderForm.js`）：「帳號後五碼」為**選填**（前後端都不擋，留空後端存 `null`）；商品備註 / 規格長度上限用 `orderForm.js` 匯出的 `ORDER_ITEM_INFO_MAX_LENGTH`（**80**）。三處（輸入框 `maxlength`、載入編輯表單 `createOrderItemFromDetail`、組 payload `buildBaseOrderPayload`）都走這個常數。
   - **80 是前後端多處各自寫死的同一個數字，調整時要一起改**，否則編輯存檔會把顧客備註截斷：後端 AdminAPI `Application/Orders/OrderItemRules.MaxInfoLength`、WebAPI `Application/Cart/Handlers/AddCartItemHandler.MaxNoteLength`（顧客加入購物車的備註上限）、WebClient 的 `cart/stores/cartStore.js`、`cart/utils/cartMapper.js` 與 `product/components/ProductAddDialog.vue`（`maxlength="80"`）。
 - **預購已完成後不可再改商品**：編輯視窗開啟時，若訂單**已存的**狀態 ≥ 4（預購已完成、商品已入庫、已聯絡顧客出貨事項、訂單已完成、訂單已取消；純函式 `utils/orderStatuses.js` 的 `isOrderItemsLocked`，`useOrderForm` 的 `isItemsLocked`），商品下拉、商品備註、數量、「新增商品」與每列「刪除」全部停用並顯示說明；訂購人、Email、帳號後五碼、配送方式、訂單 / 付款狀態仍可改，補運費付款狀態在有補運費時仍可選（補運費金額欄本來就唯讀）。編輯視窗把訂單狀態從別的狀態切到「顧客已付款」（3）時，補運費「未付款」（1）會自動帶成「已付款」（2），管理員儲存前可以改回；只在切換的那一下帶，後端不強制（`utils/orderForm.js` 的 `applyOrderStatusSelection`）。視窗內改狀態下拉不會立刻解鎖：要改商品必須先把狀態調回「顧客已付款」（≤ 3）並儲存，再重新開啟。後端有同樣的檢查（`OrderItemRules.AreItemsLocked`，商品不同回 `409`），所以前端只是提示、不是唯一防線；**前後端閾值是兩份獨立實作，改後端閾值要同步改前端 `isOrderItemsLocked`**（見上方「狀態碼 / 開團」的鏡像清單）。
+- **已取消是終點、只有已取消可以刪除**（鏡像後端 `OrderRepository.UpdateAsync` / `DeleteAsync`，見後端 `STATUS_CODES.md`「已取消 `8` 是終點」）：
+  - 編輯視窗打開的是**已存狀態 `8`** 的訂單（`useOrderForm.editingOrder` → `OrderFormDialog` 的 `originalOrder` prop，`isOrderCanceled`）時，訂單狀態下拉停用並顯示「訂單已取消，狀態不能再改；其他欄位（如付款狀態改成「退款已完成」）仍可修改。」，商品鎖定的說明改由這句取代。
+  - 「刪除」只對已取消的訂單出現：列的「⋯」選單（`getOrderRowMenuItems`，`canDeleteOrder`）與編輯視窗底部的刪除鈕都一樣；刪除確認視窗文字是「確定要刪除已取消的訂單 X？刪除後無法復原。」（取消當下保留量就已排除，刪除不動庫存與券）。
+  - **取消時的退券提示**：在編輯視窗把有用券（`memberCouponId`）的訂單從別的狀態切到「訂單已取消」時，狀態下拉下方顯示 `getCancelCouponNotice` 的文字：原狀態 1–3 → 綠色「…取消後「券名」會自動退回給顧客（已過期的到期日改成取消日＋20 天）。」，付款狀態 3 再加「顧客已付款，請記得手動退款 {grandTotal}。」、付款狀態 2 加「顧客已回報匯款，核對入帳後請記得手動退款 …」；原狀態 4–7 → 「…取消後「券名」不會退回。」。判斷用的是**已存的**原狀態，與後端一致；門檻改了兩邊一起改。
 - **編輯視窗的停用樣式**：補運費金額與補運費狀態、被鎖定的商品列（商品下拉 / 備註 / 數量 / 刪除）與「新增商品」統一成淡米色底、灰褐字、`cursor: not-allowed`（商品列只剩一筆時「刪除」的停用也是這個外觀）；底部「刪除 / 取消 / 儲存」處理中的停用樣式不在內。全域 `reset.scss` 的 `button:disabled` 是 `cursor: wait`（給「處理中」用），所以這個覆寫只做在 `OrderFormDialog.vue`（見該檔 style 區塊的註解），不要改全域。
 - **競態**：`useOrders` 的活動 / 商品 / 訂單 / 明細載入、`newOrdersStore.refresh` 都用 request token（寫法同 `ReportsPage`），只採用最後一次發出的回應，舊回應晚到不會蓋掉新資料。儲存 / 刪除 / 批次 / 寄信 / 賣貨便連結的 in-flight 旗標（`isSavingOrder`、`isDeletingOrder`、`isBulkUpdatingStatus`、`useOrderBulkSelection` 的 `isBulkSubmitting`、`sendingConfirmationOrderId`、`isSavingStorePickupUrl`）在重整完成前都維持 true，防止重複送出。
 - **訂單狀態顏色**：訂單列表的狀態欄、右側明細的「訂單狀態」、顧客詳情的近期訂單都用 `components/OrderStatusChip.vue`（文字 + 顏色）。顏色分組在 `utils/orderStatuses.js` 的 `getOrderStatusTone`，只影響顯示：`1` 顧客已下單＝紅（要處理）、`2` 已寄確認信＝橘（等顧客付款）、`3` 顧客已付款＝綠、`4–6`＝藍（商品流程中）、`7` 訂單已完成＝灰、`8` 訂單已取消＝灰加刪除線；不認得的狀態碼落到 `unknown`（灰）。**後端新增訂單狀態時要在這裡補分組**（`orderStatuses.test.js` 會檢查 `ORDER_STATUS_OPTIONS` 每個值都有分組）。
@@ -300,12 +312,34 @@ XxxPage.vue (orchestration)
 ## 功能備註：系統代碼管理（`systemCode` 模組）
 
 - **頁面**：`/system-codes/:kind`（`kind` = `animate-types` 作品 / `activity-types` 活動種類 / `product-types` 商品種類 / `delivery-types` 出貨方式 / `status-codes` 狀態碼參考；沒給或不認得導回作品）。舊網址 `/animate-types` 轉到作品分頁。同一頁分頁切換，進頁時四種可編輯的代碼一起載入（分頁上的數字＝啟用中筆數；狀態碼參考是前端常數、不打 API，分頁上標「唯讀」）。種類設定（說明、使用數欄位、停用影響、改名提醒、`canCreate`、`keepOneEnabled`、`hasAddressKind`）集中在 `utils/systemCodeKinds.js`，`key` 必須與後端 `SystemCodeKinds` 白名單一致。
-- **只做新增、改名、停用 / 重新啟用**：不排序、不實體刪除。列表每列：作品頭像、名稱、使用數（活動 / 商品 / 許願 / 訂單 / 會員地址，後端算）、**啟用開關**（`role="switch"`）、**編輯圖示**；右上角只有 **＋ 圖示**按鈕新增（`canCreate=false` 的種類不顯示）。新增 / 編輯在右側面板（≤1080px 移到列表上方）。停用要先確認（`SystemCodeDisableDialog` 列出使用數與停用後影響），重新啟用直接做。已停用的列變淡、編輯鍵停用（後端也擋，要先重新啟用）。
+- **只做新增、改名、停用 / 重新啟用**：不排序、不實體刪除。列表每列：作品頭像、名稱、使用數（活動 / 商品 / 許願 / 訂單 / 會員地址，後端算）、**啟用開關**（`role="switch"`，共用 `shared/components/ToggleSwitch.vue`，優惠券的券種開關也用它）、**編輯圖示**；右上角只有 **＋ 圖示**按鈕新增（`canCreate=false` 的種類不顯示）。新增 / 編輯在右側面板（≤1080px 移到列表上方）。停用要先確認（`SystemCodeDisableDialog` 列出使用數與停用後影響），重新啟用直接做。已停用的列變淡、編輯鍵停用（後端也擋，要先重新啟用）。
 - **出貨方式**（`delivery-types`）：**只能改名與停用 / 重新啟用，不開放新增**（後端 create 回 400）。每列名稱旁顯示地址類型（賣貨便 / 面交 / 宅配地址），編輯面板唯讀顯示、不能改。**至少要保留一個啟用中的**：最後一個啟用中的那列開關鎖住（`aria-disabled`，滑過提示原因，列上也寫「最後一個啟用中，不能停用」），判斷用 `systemCodeForm.isLastEnabledLocked`，要傳整份清單、不是篩選後的；後端停用時同一句 SQL 再檢查一次（回 409）。
 - **訂單表單怎麼處理已停用的出貨方式**：`orderApi.listDeliveryTypes` 帶 `includeDisabled=true`；`useOrderForm` 的 `selectableDeliveryTypes` 用 `getSelectableCodes(deliveryTypes, 這張訂單原本的出貨方式)`，新增訂單只列啟用中的（預設第一個啟用中的），編輯舊訂單時原本已停用的那筆仍可保留（`OrderFormDialog` 以 `formatCodeOptionLabel` 加註「（已停用）」）。後端 update 也只放行「原本那筆」，換成別的只能選啟用中的。前台（WebAPI）結帳與會員地址簿本來就只列啟用中的，不需要改。
-- **狀態碼參考**（`status-codes`，`components/StatusCodeReference.vue` + `utils/statusCodeReference.js`）：唯讀列出 STATUS_CODES.md 的 11 組（活動狀態、開團、運費模式、分攤規則、訂單、付款、訂單商品、補運費付款、地址類型、活動永久清理、許願池回覆），每組顯示 DB 欄位、值、顯示名稱、說明與「預設」標記；上方搜尋可比對名稱、欄位、值（`filterStatusCodeGroups`，群組名稱或欄位相符時整組列出）。這些值本身是業務規則（例如訂單狀態 ≥ 4 鎖商品），所以不開放編輯。
+- **狀態碼參考**（`status-codes`，`components/StatusCodeReference.vue` + `utils/statusCodeReference.js`）：唯讀列出 STATUS_CODES.md 的 14 組（活動狀態、開團、運費模式、分攤規則、訂單、付款、訂單商品、補運費付款、地址類型、活動永久清理、許願池回覆、優惠方式、點數原因、發券 LINE 通知狀態），每組顯示 DB 欄位、值、顯示名稱、說明與「預設」標記（DB 沒有預設值的組不標）；上方搜尋可比對名稱、欄位、值（`filterStatusCodeGroups`，群組名稱或欄位相符時整組列出）。這些值本身是業務規則（例如訂單狀態 ≥ 4 鎖商品），所以不開放編輯。
 - **名稱規則**（`utils/systemCodeForm.js`，鏡像後端 `SystemCodeRules`）：去空白後必填、≤100 字、同種類內不分大小寫不可重名（**含已停用**，因為商品匯入以名稱比對、作品圖片的 R2 key 以作品名命名）；只改大小寫不算重名。改名時面板顯示該種類的提醒（商品種類：舊匯入範本要重新下載）。
 - **API**：活動種類、商品種類、出貨方式走 `api/system-codes/{kind}`（JSON；出貨方式只有改名）；作品因為有圖片，新增 / 編輯仍走 `api/activities/animate-types`（multipart），停用 / 啟用四種共用 `api/system-codes/{kind}/{id}/disable|enable`。
 - **其他頁面怎麼處理已停用的代碼**：種類清單一律帶 `includeDisabled=true`（`activityApi.listActivityTypes`、`systemCodeApi.listAnimateTypes`、`activityProductApi.listProductTypes`），所以舊活動 / 商品用到已停用的種類時，表格與詳細資料仍顯示得出名稱。過濾規則集中在 `shared/utils/systemCodeOptions.js`：
   - **新增 / 編輯表單**（活動的活動類型與動漫、商品的商品類型）用 `getSelectableCodes(items, 目前值)`：只列啟用中的，外加「目前已選的那筆」（編輯舊資料時不會被清掉）；商品表單以「商品原本的類型」為準（`useProductForm` 的 `selectableProductTypes`），新增商品的預設類型是第一個啟用中的。
   - **篩選**（活動列表、活動商品、庫存）全部列出，已停用的加註「（已停用）」（`formatCodeOptionLabel`），方便找舊資料。
+
+## 功能備註：優惠券（`coupon` 模組）
+
+- **頁面**：`/coupons/:tab`（`tab` = `types` 券種 / `issued` 已發出的券 / `redemption` 點數兌換 / `invites` 邀請好友；沒給或不認得導回券種），側欄「行銷」群組的「優惠券與點數」，模組色莓紅（`#a8456f`，深色 `#8a3459`；`CustomSelect` 用 `tone="coupons"`）。所有規則權威在後端（AdminAPI `Application/Coupons/`、`Application/Points/`、`Application/Invites/`、`docs/API.md` 的 CouponTypesController / MemberCouponsController / PointRedemptionRulesController / InviteSettingsController / MemberInvitesController），前端只做同樣的檢查好提早提示。
+- **券種**（`components/CouponTypeTable.vue`、`CouponTypeFormDialog.vue`）：右上 ＋ 新增；建立後**只能改名稱與啟用 / 停用**（優惠內容固定，要改請停用後新增）。開關（`ToggleSwitch`）切換後直接存，失敗時列表維持原值並顯示錯誤；停用的券種不能發券（票券圖示 disabled），已發出的券照常能用。新增表單的檢查與 payload 在 `utils/couponForm.js`（`validateCouponTypeForm` / `buildCouponTypePayload`，訊息與上限 `COUPON_LIMITS` 鏡像後端 `CouponRules`；`maxDiscount` 只有百分比券送），對話框下方即時預覽顧客看到的一句話（`couponDisplay.formatCouponSummary`）。
+- **手動發券**（`components/IssueCouponDialog.vue` + `RecipientPicker.vue`）：同一個對話框給券種列（帶好券種）、「已發出的券」分頁右上（都不帶）與顧客詳情（帶好會員、挑會員區先收起，按「＋ 加其他會員」才展開）用。挑會員打 `GET /api/member-coupons/recipients`（關鍵字、加入日期、生日月份、下單數；超過上限時後端回 `tooMany`，畫面提示縮小條件），結果**不自動勾選**，用「全部勾選 / 全部取消」。一次最多 1,000 位；同一張券種、到期日、原因，後端一個交易全部發或全部不發。發完依 `buildIssueResultMessage` 顯示（有沒有勾 LINE、LINE 有沒有設定 `lineConfigured`）。
+- **台灣日期**：到期日預設＝**台灣今天** + 券種有效天數（`getDefaultExpiryDate`），不能早於台灣今天（`isBeforeTaiwanToday`），日期輸入框的 `min` 也是台灣今天；一律用 `Intl.DateTimeFormat` 指定 `timeZone: 'Asia/Taipei'`（`couponDisplay.getTaiwanDateString`），**不看瀏覽器時區**。`expiresAt` 顯示成台灣日期（`formatTaiwanDate`）。後端 `CouponExpiry` 同規則。
+- **LINE 通知**：對話框預設勾「發券後傳 LINE 通知」，附「給顧客的一句話」（選填，60 字，`countCharacters` 以字元計）與「最多傳送 N 則」額度提示。券先發、通知由後端背景服務慢慢送；「已發出的券」的 LINE 通知欄顯示 `lineNotifyStatus`（鏡像 `shared/constants/couponTypes.js` 的 `COUPON_NOTIFICATION_STATUS`），失敗 / 不發送的原因放滑過提示與小字。系統自動發的券這欄是空的。
+- **已發出的券**（`components/MemberCouponTable.vue`）：`GET /api/member-coupons` 分頁（每頁 30），可依狀態（可使用 / 已使用 / 已過期，後端依現在時間算）、券種（含已停用）、會員編號篩選；第一次切到這個分頁才載入，發券或改名後重抓。載入用 request token。
+- **顧客詳情**（`customer/components/CustomerDetailDialog.vue`）：統計格多「可用優惠券」（`usableCouponCount`）；最下面「優惠券」段列出 `coupons`（後端最多 50 張，可使用的排前面），右上票券圖示發券（已停用的顧客不能發）。發完回到詳情，重抓詳情並在最上面顯示結果。聯絡資料多「生日」與「修改」：顧客在前台只能填一次，填錯由後台改（`POST /api/customers/{id}/birthday`，可清空；`customer/utils/customerBirthday.js` 鏡像後端檢查：不能是未來的台灣日期、不早於 1900-01-01），錯誤顯示在欄位旁。
+- **點數（1B）**：規則權威在後端（AdminAPI `Application/Points/`、`docs/API.md` 的 PointsController、`docs/ARCHITECTURE.md`「點數」）。一個活動一位會員最多 1 點，餘額＝流水加總。
+  - **活動發點**（`activity/components/ActivityPointsSection.vue`，放在活動詳細資料抽屜 `ActivityDetailDrawer` 的備註下面）：打開抽屜就背景（`silent`）取 `GET /api/activities/{id}/points/preview`，四格數字「符合資格 / 已發過 / 本次可發 / 還沒到預購已完成」（`activity/utils/activityPoints.js`）。這個活動還有訂單在狀態 1–3、或沒人可發時按鈕停用並寫原因；按「發放本活動點數」先重抓預覽再開確認視窗（Teleport 到 body、z-index 40，Esc 只關確認視窗、不關抽屜），確認後 `POST …/points/issue`，不論成敗都重抓預覽。會員有兩張以上訂單也只給 1 點、已發過的略過，都在確認視窗寫清楚。
+  - **顧客詳情**（`CustomerDetailDialog`）：統計格多「點數」；優惠券段下面多「點數紀錄」（`GET /api/customers/{id}/points`，與詳情同時取，最近 30 筆，`useCustomers.loadPointState`；載入失敗只影響這一段）。每列顯示 `+1` / `−5` / `0`、原因（活動發放 / 收回 / 手動調整 / 兌換）與細節（`customer/utils/customerPoints.js` 的 `getPointLedgerDetail`；收回時點數已用掉記 `0`，寫「點數已用掉，沒有扣回」）。
+  - **手動調整**（`customer/components/PointAdjustDialog.vue`）：點數紀錄右上的集點卡圖示開啟（點數沒載入時停用；已停用的顧客也能調）。加點 / 扣點、1–99 點、原因必填 200 字，即時顯示「調整後」；扣超過餘額時直接顯示「點數不足，最多可扣 N 點」並停用確認（訊息與上限鏡像後端 `PointRules`）。成功後關視窗、顧客詳情上方顯示結果並只重抓點數（`refreshCustomerPoints`）。
+  - **取消 / 退款收回**由後端在儲存訂單時自動做，前端不另外提示；訂單明細的「點數」列會反映結果（見「功能備註：訂單管理頁」的訂單明細內容）。
+- **點數兌換規則（1C）**（`/coupons/redemption`，`components/RedemptionRuleTable.vue`、`RedemptionRuleFormDialog.vue`、`utils/redemptionRuleForm.js`）：規則權威在後端（AdminAPI `Application/Points/PointRules.cs`、`docs/API.md` 的 PointRedemptionRulesController）。
+  - **列表**：需要點數 / 換成券種 / 券的內容（直接帶券種的）/ 已兌換 / 上架開關；後端排序（上架中且券種啟用的在前、再依點數）。第一次切到這個分頁才載入，載入用 request token。開關切換後打 `activate` / `deactivate`，成功或失敗都重抓（排序依上架狀態；被擋時顯示後端訊息）。券種停用時後端會把它的規則一起下架，開關 `locked` 並寫「券種已停用，不能上架」；券種重新啟用後規則**不會**自動上架。在「券種」分頁停用或改名券種後，規則已載入就重抓。
+  - **新增**（右上 ＋，沒有啟用中的券種時停用）：只有「需要點數（1–999）」「換成券種（只列啟用中的，打開時順便重抓券種）」與「直接上架 / 先不上架」；下面顯示券的內容、有效期限與顧客在集點卡看到的一句話（`formatRedemptionPreview`）。選到的券種已有上架規則時用頁面已載入的列表先提示（`findActiveRuleForCouponType` / `getActiveRuleWarning`，選「先不上架」仍可建立）；後端部分唯一索引是最後一道，撞到回 409，訊息顯示在對話框並重抓列表。建立後點數與券種都不能改，要改請下架後新增。檢查訊息與順序（先點數、再券種）鏡像後端 `PointRules.ValidateRedemptionRule`。
+- **邀請好友（1D）**（`/coupons/invites`，`components/InviteSettingsPanel.vue`、`MemberInviteTable.vue`、`utils/inviteSettings.js`、`styles/invite-settings.scss`）：規則權威在後端（AdminAPI `Application/Invites/InviteRules.cs`、`docs/API.md` 的 InviteSettingsController / MemberInvitesController）。分頁內容整個放在 `InviteSettingsPanel`（`v-if` 掛載，每次切進來重抓設定與紀錄），訊息用 `status` / `error` / `clear-messages` 事件交給頁面的 `MessageBlock`；存檔被擋時發 `refresh-coupon-types` 讓頁面重抓券種。
+  - **設定**（`GET /api/invite-settings`、`POST /api/invite-settings/update`，只有一組；沒有資料列時後端回關閉）：「開啟 / 關閉」＋「邀請人拿到」「被邀請人拿到」兩個 `CustomSelect`（只列啟用中的券種；目前選著的券種已停用時也列出並標「（已停用）」，`buildInviteCouponTypeOptions`）。表單有改才能按「儲存設定」，旁邊有「還原」與「最後儲存：日期 管理員」。前端檢查 `validateInviteSettingsForm` 鏡像後端訊息與順序：開啟時先邀請人、再被邀請人必填，再看券種存在且啟用中；關閉時不檢查（可以留著停用中或空的券種）。開著但有券種被停用（`isEffective=false`）時顯示琥珀色提示（`getInviteInactiveWarning`）：前台不會出現邀請碼欄位、也不會發券。
+  - **邀請紀錄**（`GET /api/member-invites`，每頁 30，新的在前）：時間 / 邀請人 / 被邀請人 / 被邀請人的券 / 邀請人的券（券名、狀態、台灣到期日；狀態後端算）。關鍵字比對邀請人（姓名、LINE 名稱、email、電話、lineUserId，上限 100 字）；網址 `?inviter=會員id` 只看那位邀請人（`parseInviterFilter` 只接受正整數），工具列顯示可清除的篩選膠囊，清除＝`router.replace` 拿掉 query。載入用 request token，頁數超過總頁數時退回最後一頁。
+  - **顧客詳情**（`CustomerDetailDialog` 最下面「邀請好友」段，`customer/utils/customerInvite.js`）：邀請碼（分大小寫，等寬字；`null`＝顧客還沒打開過前台邀請好友頁）、邀請人（姓名 #id．填碼日期）、邀請到的朋友 N 位；有邀請到人時「查看」發 `view-invites(memberId)`，`CustomerListPage` 關掉詳情並導到 `/coupons/invites?inviter=id`。

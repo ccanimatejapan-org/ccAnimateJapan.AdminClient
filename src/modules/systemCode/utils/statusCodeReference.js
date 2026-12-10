@@ -15,12 +15,15 @@ import {
 } from '@/modules/order/utils/orderStatuses'
 import { WISH_POOL_DECISIONS, WISH_POOL_DECISION_LABELS } from '@/modules/wishPool/utils/wishPoolDecisions'
 import { ADDRESS_KIND_OPTIONS } from '@/modules/systemCode/utils/systemCodeKinds'
+import { COUPON_NOTIFICATION_STATUS, COUPON_NOTIFICATION_STATUS_OPTIONS, DISCOUNT_TYPE, DISCOUNT_TYPE_OPTIONS } from '@/shared/constants/couponTypes'
+import { POINT_LEDGER_REASON, POINT_LEDGER_REASON_OPTIONS } from '@/shared/constants/pointLedger'
 
-// 「狀態碼參考」分頁（唯讀）：存在 DB、但意義寫在程式裡的 11 組狀態碼。這些值本身就是業務規則
+// 「狀態碼參考」分頁（唯讀）：存在 DB、但意義寫在程式裡的 14 組狀態碼。這些值本身就是業務規則
 // （例如訂單狀態 ≥ 4 鎖商品），所以只給查、不開放編輯。
-// 標籤直接取各頁面正在用的常數（activityMapper / orderStatuses / wishPoolDecisions），和畫面上看到的一致；
+// 標籤直接取各頁面正在用的常數（activityMapper / orderStatuses / wishPoolDecisions / couponTypes / pointLedger），和畫面上看到的一致；
 // 只有後台其他頁面沒用到的（地址類型、補運費的 0、永久清理狀態）在這裡補。
 // 權威與四個 repo 的鏡像位置見 AdminAPI `docs/STATUS_CODES.md`，順序與編號也照那份。
+// defaultValue 為 null 表示 DB 沒有預設值（建立時一定要指定）。
 
 const fromOptions = (options, notes = {}) =>
   options.map(({ value, label }) => ({ value, label, note: notes[value] || '' }))
@@ -136,6 +139,41 @@ export const STATUS_CODE_GROUPS = Object.freeze([
       label: WISH_POOL_DECISION_LABELS[value],
       note: '',
     })),
+  },
+  {
+    key: 'coupon-discount-type',
+    title: '優惠方式',
+    field: 'couponTypes.discountType',
+    defaultValue: null,
+    description: '建立券種時選擇，發出後不能改。百分比的值要小於 100，可另設最多折多少。',
+    rows: fromOptions(DISCOUNT_TYPE_OPTIONS, {
+      [DISCOUNT_TYPE.FIXED_AMOUNT]: '折抵金額不超過商品小計',
+      [DISCOUNT_TYPE.PERCENT]: '折扣無條件進位到元',
+    }),
+  },
+  {
+    key: 'point-ledger-reason',
+    title: '點數原因',
+    field: 'memberPointLedger.reason',
+    defaultValue: null,
+    description: '每一筆點數增減都記一列，餘額＝全部加總。',
+    rows: fromOptions(POINT_LEDGER_REASON_OPTIONS, {
+      [POINT_LEDGER_REASON.ACTIVITY_ISSUED]: '固定 +1',
+      [POINT_LEDGER_REASON.REVOKED]: '−1；點數已兌換掉時記 0',
+      [POINT_LEDGER_REASON.ADMIN_ADJUSTED]: '−99～99，不能是 0',
+      [POINT_LEDGER_REASON.REDEEMED]: '顧客在前台兌換優惠券',
+    }),
+  },
+  {
+    key: 'coupon-notification-status',
+    title: '發券 LINE 通知狀態',
+    field: 'memberCouponNotifications.status',
+    defaultValue: COUPON_NOTIFICATION_STATUS.PENDING,
+    description: '只有手動發券且勾選「傳 LINE 通知」才會有這筆；LINE 失敗不影響券。',
+    rows: fromOptions(COUPON_NOTIFICATION_STATUS_OPTIONS, {
+      [COUPON_NOTIFICATION_STATUS.FAILED]: '重試 3 次仍失敗',
+      [COUPON_NOTIFICATION_STATUS.SKIPPED]: '會員已停用或沒有 LINE 帳號',
+    }),
   },
 ])
 

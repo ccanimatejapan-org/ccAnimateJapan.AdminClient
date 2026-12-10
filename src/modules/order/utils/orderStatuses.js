@@ -148,6 +148,12 @@ const ORDER_ITEMS_LOCKED_FROM_STATUS = 4
 export const isOrderItemsLocked = (orderStatus) =>
   Number(orderStatus) >= ORDER_ITEMS_LOCKED_FROM_STATUS
 
+// 「訂單已取消」是終點：不能再改回其他狀態（後端回 400「已取消的訂單不能改狀態」），
+// 也只有已取消的訂單可以刪除（後端回 400「只有已取消的訂單可以刪除」）。
+export const isOrderCanceled = (orderStatus) => Number(orderStatus) === ORDER_STATUS_CANCELED
+
+export const canDeleteOrder = (order) => isOrderCanceled(order?.orderStatus)
+
 export const isValidOrderStatus = (value) => isValidStatus(ORDER_STATUS_OPTIONS, value)
 export const isValidPaymentStatus = (value) => isValidStatus(PAYMENT_STATUS_OPTIONS, value)
 export const isValidShippingPaymentStatus = (value) => isValidStatus(SHIPPING_PAYMENT_STATUS_OPTIONS, value)

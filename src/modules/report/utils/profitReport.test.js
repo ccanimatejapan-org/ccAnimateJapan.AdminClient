@@ -108,6 +108,25 @@ test('buildProfitReport marks negative profit with explicit text state', () => {
   assert.equal(report.items[0].profitState.isNegative, true)
 })
 
+test('buildProfitReport shows coupon discount as an explanatory deduction already inside product revenue', () => {
+  const report = buildProfitReport({
+    operatingRevenue: 200,
+    productRevenue: 200,
+    discountAmount: 100,
+    paidShippingRevenue: 0,
+    byProduct: [{ productId: 101, productRevenue: 133, discountAmount: 67 }],
+  })
+
+  assert.equal(report.totals.discountAmount, 100)
+  assert.deepEqual(
+    report.revenueBreakdown.map((item) => [item.key, item.amount]),
+    [['productRevenue', 200], ['paidShippingRevenue', 0], ['discountAmount', -100]],
+  )
+  assert.equal(report.revenueBreakdown[2].isDeduction, true)
+  assert.equal(report.items[0].discountAmount, 67)
+  assert.ok(report.notes.some((note) => note.includes('商品營收 = 商品小計 − 優惠券折扣')))
+})
+
 test('buildProfitReport keeps zero canonical profit instead of deprecated gross margin', () => {
   const report = buildProfitReport({
     operatingRevenue: 100,

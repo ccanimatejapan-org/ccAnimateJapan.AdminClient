@@ -1,11 +1,13 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import CustomSelect from '@/shared/components/CustomSelect.vue'
 import AppButton from '@/shared/components/AppButton.vue'
 import ActionIcon from '@/shared/components/ActionIcon.vue'
 import IconButton from '@/shared/components/IconButton.vue'
 import MessageBlock from '@/shared/components/MessageBlock.vue'
 import { applyOrderStatusSelection, ORDER_ITEM_INFO_MAX_LENGTH } from '@/modules/order/utils/orderForm'
+import { getCancelCouponNotice } from '@/modules/order/utils/orderDisplay'
+import { isOrderCanceled } from '@/modules/order/utils/orderStatuses'
 import { formatCodeOptionLabel } from '@/shared/utils/systemCodeOptions'
 
 const props = defineProps({
@@ -50,11 +52,22 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // 開啟編輯視窗時取得的訂單明細（取消前的狀態、用了哪張券）；新增訂單時是 null。
+  originalOrder: {
+    type: Object,
+    default: null,
+  },
 })
 
 defineEmits(['close', 'submit', 'add-item', 'remove-item', 'delete'])
 
 const openSelectKey = ref('')
+
+// 已取消的訂單不能改狀態（後端也會擋），下拉鎖住；也只有已取消的訂單才顯示「刪除」。
+const isCanceledOrder = computed(() => Boolean(props.editingOrderId) && isOrderCanceled(props.originalOrder?.orderStatus))
+const cancelCouponNotice = computed(() =>
+  getCancelCouponNotice(props.originalOrder, props.form.orderStatus, props.form.paymentStatus),
+)
 
 const toggleSelect = (key) => {
   openSelectKey.value = openSelectKey.value === key ? '' : key
@@ -161,6 +174,7 @@ const getShippingPaymentStatusLabel = () =>
           <CustomSelect
             tone="orders"
             :label="getStatusLabel('orderStatus', props.orderStatusOptions)"
+            :disabled="isCanceledOrder"
             :open="openSelectKey === 'orderStatus'"
             @toggle="toggleSelect('orderStatus')"
           >
@@ -195,6 +209,18 @@ const getShippingPaymentStatusLabel = () =>
             </button>
           </CustomSelect>
         </div>
+
+        <p v-if="isCanceledOrder" class="order-status-note">
+          訂單已取消，狀態不能再改；其他欄位（如付款狀態改成「退款已完成」）仍可修改。
+        </p>
+        <p
+          v-else-if="cancelCouponNotice"
+          class="order-status-note"
+          :class="{ 'order-status-note--return': cancelCouponNotice.returnsCoupon }"
+          role="status"
+        >
+          {{ cancelCouponNotice.text }}
+        </p>
 
         <section v-if="props.editingOrderId" class="shipping-topup-section">
           <label class="order-form-field">
@@ -243,7 +269,8 @@ const getShippingPaymentStatusLabel = () =>
             />
           </div>
 
-          <p v-if="props.itemsLocked" class="order-items-locked-note">
+          <!-- 已取消的訂單不能改回其他狀態，上方已有提示，這裡不再叫管理員「調回顧客已付款」 -->
+          <p v-if="props.itemsLocked && !isCanceledOrder" class="order-items-locked-note">
             訂單已進入「預購已完成」之後的階段，商品與數量不可再修改。如需修改，請先把訂單狀態調回「顧客已付款」並儲存。
           </p>
 
@@ -302,8 +329,9 @@ const getShippingPaymentStatusLabel = () =>
       <MessageBlock v-if="props.errorMessage">{{ props.errorMessage }}</MessageBlock>
 
       <div class="dialog-actions">
+        <!-- 只有已取消的訂單可以刪除（後端也會擋） -->
         <button
-          v-if="props.editingOrderId"
+          v-if="isCanceledOrder"
           class="dialog-delete-button"
           type="button"
           :disabled="props.isSaving"
@@ -474,6 +502,25 @@ const getShippingPaymentStatusLabel = () =>
   padding: 10px 12px;
   font-size: 0.86rem;
   line-height: 1.5;
+}
+
+/* 訂單狀態下方的提示：已取消鎖定 / 取消會不會退券。預設（鎖定、不退券）用暖黃，會退券用綠色。 */
+.order-status-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  border: 1px solid #ecd9bd;
+  border-radius: 10px;
+  background: #fff7e8;
+  color: #8a5b24;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.order-status-note--return {
+  border-color: #b9dcc6;
+  background: #eef6f1;
+  color: #2f6b4c;
 }
 
 .order-items-heading h3 {

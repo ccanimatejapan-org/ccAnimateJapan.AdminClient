@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 專案概述
 
-ccAnimateJapan 的**後台管理介面**，技術棧 **Vue 3（Composition API）+ Vite + Pinia + axios**，採功能模組（feature-module）架構。功能：活動 / 商品、系統代碼管理（作品 animateType、活動種類、商品種類：新增 / 改名 / 停用；出貨方式：改名 / 停用；狀態碼參考：唯讀）、庫存異動、不分活動的訂單管理、顧客管理、報表分析（apexcharts）、開團 / 運費模式設定。資料來自後端 `ccAnimateJapan.AdminAPI`，登入採 JWT bearer。
+ccAnimateJapan 的**後台管理介面**，技術棧 **Vue 3（Composition API）+ Vite + Pinia + axios**，採功能模組（feature-module）架構。功能：活動 / 商品、系統代碼管理（作品 animateType、活動種類、商品種類：新增 / 改名 / 停用；出貨方式：改名 / 停用；狀態碼參考：唯讀）、庫存異動、不分活動的訂單管理、顧客管理、優惠券（券種、手動發券與 LINE 通知、已發出的券、點數兌換規則、邀請好友設定與紀錄）、報表分析（apexcharts）、開團 / 運費模式設定。資料來自後端 `ccAnimateJapan.AdminAPI`，登入採 JWT bearer。
 
 **`ARCHITECTURE.md` 是本專案前端架構最完整、最權威的說明**（資料夾責任、模組邊界、資料流、命名、新功能放哪、狀態碼鏡像）。**做任何結構性調整前請先閱讀它。** 本文件只補「光看檔案結構不容易看出」的重點。
 
@@ -46,9 +46,10 @@ node --import ./tools/test-alias.register.mjs --test
   - **待對帳篩選**：狀態膠囊的「待對帳」＝訂單狀態 2 且付款狀態 2（`isPendingReconciliation`，後端 `?orderStatus=2&paymentStatus=2` 同條件），篩選值 `'reconcile'`。
   - **訂單編號顯示**：列表第一欄、明細標題、刪除確認視窗走 `formatOrderNumber`（有 `orderNo` 用它，否則 `#id`）；確認信成功訊息、顧客詳情、庫存進貨目前仍顯示內部 id，原因見 `ARCHITECTURE.md`。
   - **商品鎖定**：訂單狀態 ≥ 4（預購已完成）之後商品唯讀（`isOrderItemsLocked`，後端 `OrderItemRules.AreItemsLocked` 同規則，閾值要一起改）。
+  - **已取消是終點**：已存狀態 8 的訂單狀態下拉鎖住；「刪除」只對已取消的訂單出現（`canDeleteOrder`）。把有用券的訂單改成取消時顯示退券提示（`getCancelCouponNotice`：原狀態 1–3 會退券、4–7 不退），是後端 `OrderRepository.UpdateAsync` 規則的鏡像，後端改了要一起改。
   - **勾選批次**（`utils/orderSelection.js`）：改狀態只允許 3～7、最多 200 筆、跳過已取消；確認信只寄狀態 1、2；LINE 通知只發狀態 1、2、6 且已綁定 LINE（列表 `hasLineAccount`）的訂單，明細面板在其他狀態不顯示 LINE 按鈕，卡片依狀態（6 到貨卡片、1/2 訂單確認卡片）。這些都是後端規則（`OrderService.BulkUpdateOrderStatusAsync`、`MarkConfirmationEmailSentAsync`、`OrderLineNotificationRules`）的鏡像，後端改了要一起改。
-- **下拉選單**統一用 `CustomSelect`，依模組套紅 / 橘 / 綠 / 黃 tone。
-- **顯示值由後端算**：如訂單金額一律顯示後端的 `grandTotal`（＝商品小計 `total` + 補運費 `shippingFee`），前端不自行加總；庫存只顯示 API 的 `amount` / `isOutStock`。
+- **下拉選單**統一用 `CustomSelect`，依模組套紅 / 橘 / 綠 / 黃 / 莓紅（優惠券 `coupons`）tone。
+- **顯示值由後端算**：如訂單金額一律顯示後端的 `grandTotal`（＝商品小計 `total` − 優惠券折抵 `discountAmount` + 補運費 `shippingFee`），前端不自行加總；報表營收也是後端算好的「商品小計 − 優惠券折抵」；庫存只顯示 API 的 `amount` / `isOutStock`。
 - **樣式**：頁面 scss 以 `<style scoped lang="scss" src="../styles/xxx.scss">` 外掛（保持 scoped、SFC 變薄）；色彩 / 間距用 `src/styles/variables.scss` 的 token。
 - **測試 colocate**：`*.test.js` 放來源檔旁；優先測 mapper / filters / 欄位定義 / payload builder / 狀態表 / 聚合邏輯 / shared utils。
 

@@ -27,8 +27,9 @@ defineEmits(['close', 'confirm'])
         <IconButton variant="soft-close" aria-label="關閉" @click="$emit('close')" />
       </div>
 
+      <!-- 只有已取消的訂單能刪：取消時庫存已釋放、該退的券已退回，刪除不會再動庫存或券。 -->
       <p class="delete-dialog-copy">
-        確定要刪除訂單 {{ formatOrderNumber(order) }}？庫存會一併還原。
+        確定要刪除已取消的訂單 {{ formatOrderNumber(order) }}？刪除後無法復原。
       </p>
 
       <div class="dialog-actions">

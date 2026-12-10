@@ -11,12 +11,14 @@ const props = defineProps({
 
 const k = computed(() => props.kpis || {})
 
+// 金額口徑（後端 ReportRepository 算好）：營收＝商品小計 − 優惠券折扣，不含補運費；訂單金額與折扣總額不含已取消訂單。
 const primaryStats = computed(() => [
   { label: '未取消訂單金額', value: formatCurrency(k.value.totalRevenue), accent: '#5468a6' },
   { label: '已收款', value: formatCurrency(k.value.collectedAmount), accent: '#277867' },
   { label: '待收款', value: formatCurrency(k.value.outstandingAmount), accent: '#c48445' },
   { label: '訂單數', value: formatNumber(k.value.orderCount), accent: '#7a5bb0' },
   { label: '平均客單價', value: formatCurrency(k.value.avgOrderValue), accent: '#b84d55' },
+  { label: '優惠券折扣總額', value: formatCurrency(k.value.discountTotal), accent: '#a8456f' },
 ])
 
 const pendingStats = computed(() => [
@@ -33,6 +35,8 @@ const pendingStats = computed(() => [
         <span class="kpi-label">{{ stat.label }}</span>
       </div>
     </div>
+
+    <p class="kpi-note">金額口徑：營收＝商品小計 − 優惠券折扣（不含補運費）。</p>
 
     <div class="pending-row">
       <span class="pending-title">待處理</span>
@@ -51,8 +55,14 @@ const pendingStats = computed(() => [
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px;
+}
+
+.kpi-note {
+  margin: 0;
+  color: #6a7488;
+  font-size: 0.8rem;
 }
 
 .kpi-card {

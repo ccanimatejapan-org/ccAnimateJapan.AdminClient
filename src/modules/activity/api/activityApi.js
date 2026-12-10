@@ -33,3 +33,15 @@ export const copyActivity = (activityId, formData) => httpClient.post(`/api/acti
 export const deleteActivity = (activityId) => httpClient.post(`/api/activities/${activityId}/delete`)
 
 export const restoreActivity = (activityId) => httpClient.post(`/api/activities/${activityId}/restore`)
+
+// 活動發點預覽（集點區塊的人數）。silent：在詳細資料抽屜裡切上一筆 / 下一筆時不蓋全域 loading。
+export const previewActivityPoints = async (activityId, { silent = true } = {}) => {
+  const response = await httpClient.get(`/api/activities/${activityId}/points/preview`, { silent })
+  return response?.data || null
+}
+
+// 發放本活動點數。回 { issuedCount, skippedCount }；還有狀態 1–3 的訂單時後端回 400（不寫入）。
+export const issueActivityPoints = async (activityId) => {
+  const response = await httpClient.post(`/api/activities/${activityId}/points/issue`)
+  return response?.data || null
+}

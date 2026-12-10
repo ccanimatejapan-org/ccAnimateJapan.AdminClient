@@ -31,6 +31,7 @@ const columns = [
   { key: 'qtySold', label: '數量', sortable: true, align: 'num', getValue: (item) => Number(item.qtySold || 0) },
   { key: 'operatingRevenue', label: '營業額', sortable: true, align: 'num', getValue: (item) => Number(item.operatingRevenue || 0) },
   { key: 'productRevenue', label: '商品營收', sortable: true, align: 'num', getValue: (item) => Number(item.productRevenue || 0) },
+  { key: 'discountAmount', label: '優惠券折扣', sortable: true, align: 'num', getValue: (item) => Number(item.discountAmount || 0) },
   { key: 'paidShippingRevenue', label: '已收補運費', sortable: true, align: 'num', getValue: (item) => Number(item.paidShippingRevenue || 0) },
   { key: 'productCost', label: '商品成本', sortable: true, align: 'num', getValue: (item) => Number(item.productCost || 0) },
   { key: 'activityShippingCost', label: '分攤活動運費', sortable: true, align: 'num', getValue: (item) => Number(item.activityShippingCost || 0) },
@@ -78,9 +79,14 @@ const {
         <section class="breakdown-card">
           <h3 class="block-title">營收拆解</h3>
           <dl class="breakdown-list">
-            <div v-for="item in report.revenueBreakdown" :key="item.key" class="breakdown-row">
+            <div
+              v-for="item in report.revenueBreakdown"
+              :key="item.key"
+              class="breakdown-row"
+              :class="{ 'is-deduction': item.isDeduction }"
+            >
               <dt>{{ item.label }}</dt>
-              <dd>{{ formatCurrency(item.amount) }}</dd>
+              <dd>{{ item.isDeduction ? `−${formatCurrency(-item.amount)}` : formatCurrency(item.amount) }}</dd>
             </div>
           </dl>
         </section>
@@ -136,6 +142,7 @@ const {
               <td class="num">{{ formatNumber(item.qtySold) }}</td>
               <td class="num">{{ formatCurrency(item.operatingRevenue) }}</td>
               <td class="num">{{ formatCurrency(item.productRevenue) }}</td>
+              <td class="num">{{ item.discountAmount > 0 ? `−${formatCurrency(item.discountAmount)}` : '—' }}</td>
               <td class="num">{{ formatCurrency(item.paidShippingRevenue) }}</td>
               <td class="num">{{ formatCurrency(item.productCost) }}</td>
               <td class="num">{{ formatCurrency(item.activityShippingCost) }}</td>
@@ -256,6 +263,14 @@ const {
   margin: 0;
   color: #25324f;
   font-weight: 700;
+}
+
+/* 說明列：商品營收裡已扣掉的優惠券折扣，不參與相加 */
+.breakdown-row.is-deduction dt,
+.breakdown-row.is-deduction dd {
+  color: #8a93a6;
+  font-size: 0.84rem;
+  font-weight: 600;
 }
 
 .notes {

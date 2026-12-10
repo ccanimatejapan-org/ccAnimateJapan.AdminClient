@@ -25,6 +25,7 @@ const normalizeProductItem = (item) => {
     qtySold: toNumber(item?.qtySold),
     operatingRevenue: toNumber(item?.operatingRevenue),
     productRevenue: toNumber(item?.productRevenue),
+    discountAmount: toNumber(item?.discountAmount),
     paidShippingRevenue: toNumber(item?.paidShippingRevenue),
     productCost: toNumber(item?.productCost),
     activityShippingCost: toNumber(item?.activityShippingCost),
@@ -39,6 +40,7 @@ export const buildProfitReport = (data) => {
   const totals = {
     operatingRevenue: toNumber(data?.operatingRevenue),
     productRevenue: toNumber(data?.productRevenue),
+    discountAmount: toNumber(data?.discountAmount),
     paidShippingRevenue: toNumber(data?.paidShippingRevenue),
     productCost: toNumber(data?.productCost),
     activityShippingCost: toNumber(data?.activityShippingCost),
@@ -60,9 +62,13 @@ export const buildProfitReport = (data) => {
       { key: 'netProfit', label: '淨利', type: 'currency', value: totals.netProfit, profitState: totalProfitState },
       { key: 'netProfitRate', label: '淨利率', type: 'percent', value: totals.netProfitRate, profitState: totalProfitState },
     ],
+    // 商品營收已扣優惠券折扣（後端依各商品小計比例分攤）；折扣列只是說明扣了多少，不再另外相加。
     revenueBreakdown: [
-      { key: 'productRevenue', label: '商品營收', amount: totals.productRevenue },
+      { key: 'productRevenue', label: '商品營收（已扣優惠券折扣）', amount: totals.productRevenue },
       { key: 'paidShippingRevenue', label: '已收補運費', amount: totals.paidShippingRevenue },
+      ...(totals.discountAmount > 0
+        ? [{ key: 'discountAmount', label: '其中扣掉的優惠券折扣', amount: -totals.discountAmount, isDeduction: true }]
+        : []),
     ],
     costBreakdown: [
       { key: 'productCost', label: '商品成本', amount: totals.productCost },
@@ -71,7 +77,7 @@ export const buildProfitReport = (data) => {
     items,
     notes: [
       '僅計已收款且訂單狀態為已付款至完成的訂單。',
-      '營業額 = 商品營收 + 已收補運費。',
+      '營業額 = 商品營收 + 已收補運費；商品營收 = 商品小計 − 優惠券折扣（每張訂單的折扣依各商品小計比例分攤）。',
       '淨利只扣商品成本與活動運費，未含其他營運費用；商品成本以目前主檔估算。',
       '商品明細依淨利排序，最多顯示 10 筆；上方總計仍包含所有合格商品。',
     ],

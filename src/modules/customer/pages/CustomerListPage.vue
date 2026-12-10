@@ -10,6 +10,8 @@ import { NAV_ICON_PATHS } from '@/shared/constants/navigation'
 import CustomerTable from '@/modules/customer/components/CustomerTable.vue'
 import CustomerDetailDialog from '@/modules/customer/components/CustomerDetailDialog.vue'
 import CustomerStatusConfirmDialog from '@/modules/customer/components/CustomerStatusConfirmDialog.vue'
+import IssueCouponDialog from '@/modules/coupon/components/IssueCouponDialog.vue'
+import PointAdjustDialog from '@/modules/customer/components/PointAdjustDialog.vue'
 import ColumnPicker from '@/shared/components/ColumnPicker.vue'
 import { useCustomers } from '@/modules/customer/composables/useCustomers'
 import { createCustomerTableColumns } from '@/modules/customer/utils/customerTableColumns'
@@ -53,10 +55,61 @@ const {
   goToPage,
   openCustomer,
   closeCustomer,
+  refreshCustomerPoints,
+  saveBirthday,
   setDeleted,
 } = useCustomers({ errorMessage, statusMessage })
 
-useDialogScrollLock(() => Boolean(selectedCustomer.value || isConfirmDialogOpen.value))
+// 從顧客詳情發券（同一個 IssueCouponDialog，帶入這位會員、篩選區收起）；發完重抓詳情，結果顯示在詳情裡。
+const issueTarget = ref(null)
+const detailNotice = ref('')
+// 調整點數（PointAdjustDialog）：{ customer, balance }；調整完只重抓點數段
+const pointAdjustTarget = ref(null)
+
+useDialogScrollLock(() =>
+  Boolean(selectedCustomer.value || isConfirmDialogOpen.value || issueTarget.value || pointAdjustTarget.value),
+)
+
+const openIssueCoupon = (profile) => {
+  if (!profile?.id || profile.isDelete) return
+  detailNotice.value = ''
+  issueTarget.value = { id: profile.id, name: profile.name, displayName: profile.displayName }
+}
+
+const onCouponIssued = async ({ message }) => {
+  const customerId = issueTarget.value?.id
+  issueTarget.value = null
+  detailNotice.value = message
+  if (customerId) await openCustomer(customerId)
+}
+
+const openPointAdjust = ({ profile, balance }) => {
+  if (!profile?.id) return
+  detailNotice.value = ''
+  pointAdjustTarget.value = {
+    customer: { id: profile.id, name: profile.name, displayName: profile.displayName },
+    balance: Number(balance) || 0,
+  }
+}
+
+const onPointsAdjusted = async ({ message }) => {
+  const customerId = pointAdjustTarget.value?.customer?.id
+  pointAdjustTarget.value = null
+  detailNotice.value = message
+  await refreshCustomerPoints(customerId)
+}
+
+const closeCustomerDetail = () => {
+  detailNotice.value = ''
+  closeCustomer()
+}
+
+watch(
+  () => selectedCustomer.value?.profile?.id,
+  (id, previousId) => {
+    if (id !== previousId && previousId != null) detailNotice.value = ''
+  },
+)
 
 // 「欄位」選單自選的顯示欄位（記在瀏覽器）；排序在 CustomerTable 內用預設欄位定義
 const {
@@ -82,6 +135,13 @@ const openOrder = (order) => {
       orderId: order.id,
     },
   })
+}
+
+// 顧客詳情「邀請到的朋友 → 查看」：到優惠券頁的邀請好友分頁，只看這位邀請人的紀錄
+const viewInvites = (memberId) => {
+  if (!memberId) return
+  closeCustomer()
+  router.push({ name: ROUTE_NAMES.COUPONS, params: { tab: 'invites' }, query: { inviter: memberId } })
 }
 
 onMounted(async () => {
@@ -218,10 +278,30 @@ watch(() => route.query.customerId, openCustomerFromRoute)
     <CustomerDetailDialog
       v-if="selectedCustomer"
       :detail="selectedCustomer"
+      :notice="detailNotice"
       :format-date-time="formatDateTime"
       :format-currency="formatCurrency"
-      @close="closeCustomer"
+      :save-birthday="saveBirthday"
+      @close="closeCustomerDetail"
       @open-order="openOrder"
+      @issue-coupon="openIssueCoupon"
+      @adjust-points="openPointAdjust"
+      @view-invites="viewInvites"
+    />
+
+    <IssueCouponDialog
+      v-if="issueTarget"
+      :preset-members="[issueTarget]"
+      @close="issueTarget = null"
+      @issued="onCouponIssued"
+    />
+
+    <PointAdjustDialog
+      v-if="pointAdjustTarget"
+      :customer="pointAdjustTarget.customer"
+      :balance="pointAdjustTarget.balance"
+      @close="pointAdjustTarget = null"
+      @adjusted="onPointsAdjusted"
     />
 
     <CustomerStatusConfirmDialog

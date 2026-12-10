@@ -1,0 +1,180 @@
+// 邀請好友分頁（InviteSettingsPanel）：莓紅系，欄位樣式比照 coupon-dialog.scss。
+.invite-panel {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 18px;
+}
+
+.invite-panel .coupons-panel__heading {
+  margin-bottom: 0;
+}
+
+.invite-settings {
+  position: relative;
+  z-index: 3; // 下拉選單要蓋過下面的紀錄工具列
+  display: grid;
+  gap: 14px;
+  border: 1px solid #ecd3de;
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 16px;
+}
+
+.invite-settings__row {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.6fr) repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.invite-field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+  color: #5e1f3c;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.invite-field small {
+  color: #7b5a69;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.invite-segment {
+  display: inline-flex;
+  min-height: 46px;
+  overflow: hidden;
+  border: 1px solid #e3c3d1;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.invite-segment button {
+  flex: 1 1 0;
+  border: 0;
+  background: transparent;
+  color: #6e3a52;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 750;
+  padding: 0 14px;
+}
+
+.invite-segment button + button {
+  border-left: 1px solid #f0dde6;
+}
+
+.invite-segment button.is-active {
+  background: #a8456f;
+  color: #ffffff;
+}
+
+.invite-segment button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.invite-segment button:focus-visible {
+  outline: 2px solid #a8456f;
+  outline-offset: -2px;
+}
+
+.invite-select-empty {
+  margin: 0;
+  color: #7b5a69;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 8px 11px;
+}
+
+// 開著但券種停用：琥珀色提示（和錯誤的紅色分開）
+.invite-warning {
+  margin: 0;
+  border: 1px solid #edcd9c;
+  border-radius: 8px;
+  background: #fff7eb;
+  color: #955916;
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.5;
+  padding: 10px 12px;
+}
+
+.invite-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.invite-settings__updated {
+  color: #7b5a69;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.invite-settings__buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.invite-settings .coupons-note {
+  margin: 0;
+}
+
+.invite-records {
+  display: grid;
+  gap: 0;
+}
+
+.invite-records h3 {
+  margin: 0 0 12px;
+  color: #2b1720;
+  font-size: 1.1rem;
+}
+
+.invite-filter-chip {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #e3c3d1;
+  border-radius: 999px;
+  background: #fbf1f5;
+  color: #5e1f3c;
+  font-size: 0.86rem;
+  font-weight: 750;
+  padding: 0 6px 0 12px;
+}
+
+.invite-filter-chip button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #8a3459;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.invite-filter-chip button:hover,
+.invite-filter-chip button:focus-visible {
+  background: #f3dde7;
+  outline: none;
+}
+
+@media (max-width: 860px) {
+  .invite-settings__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

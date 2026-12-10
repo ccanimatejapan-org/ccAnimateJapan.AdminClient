@@ -73,6 +73,13 @@ defineEmits(['toggle'])
   --select-shell-background: #faf5ef;
 }
 
+.custom-select--coupons {
+  --select-accent: #a8456f;
+  --select-accent-soft: #fbf1f5;
+  --select-accent-text: #8a3459;
+  --select-shell-background: #fffafc;
+}
+
 .custom-select-trigger {
   display: flex;
   width: 100%;

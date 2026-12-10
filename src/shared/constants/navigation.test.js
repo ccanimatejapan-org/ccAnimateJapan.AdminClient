@@ -37,10 +37,10 @@ test('every nav item has a unique key and path and a known icon', () => {
   }
 })
 
-test('groups keep the workflow order: home, catalog, sales, settings', () => {
+test('groups keep the workflow order: home, catalog, sales, marketing, settings', () => {
   assert.deepEqual(
     NAV_GROUPS.map((group) => group.key),
-    ['home', 'catalog', 'sales', 'settings'],
+    ['home', 'catalog', 'sales', 'marketing', 'settings'],
   )
 })
 

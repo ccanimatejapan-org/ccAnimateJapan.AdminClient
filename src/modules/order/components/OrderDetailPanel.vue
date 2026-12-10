@@ -2,7 +2,15 @@
 import { computed } from 'vue'
 import OrderStatusChip from '@/modules/order/components/OrderStatusChip.vue'
 import ActionIcon from '@/shared/components/ActionIcon.vue'
-import { getLineNotificationActionLabel, isLineNotificationStatus } from '@/modules/order/utils/orderDisplay'
+import {
+  formatOrderDiscount,
+  getActivityPointStatusLabel,
+  getLineNotificationActionLabel,
+  getOrderCouponName,
+  getOrderDiscountLabel,
+  hasOrderDiscount,
+  isLineNotificationStatus,
+} from '@/modules/order/utils/orderDisplay'
 import {
   ORDER_PROGRESS_STEPS,
   getOrderProgress,
@@ -73,6 +81,17 @@ const showLineAction = computed(
     && isLineNotificationStatus(props.order)
     && (!props.isSendingLineNotification || isSendingLine.value),
 )
+
+// 金額拆解：有補運費或用了券才列出各項，總額一律用後端的 grandTotal（＝商品小計 − 折抵 + 補運費）。
+const hasDiscount = computed(() => hasOrderDiscount(props.order))
+const showBreakdown = computed(() => props.order.shippingFee > 0 || hasDiscount.value)
+const couponFieldLabel = computed(() => {
+  const couponName = getOrderCouponName(props.order)
+  if (!couponName) return '已退回給顧客'
+  return props.order.memberCouponId ? `${couponName}（#${props.order.memberCouponId}）` : couponName
+})
+// 本活動點數（這位會員在這個活動的狀態）；沒發過不顯示
+const activityPointLabel = computed(() => getActivityPointStatusLabel(props.order))
 </script>
 
 <template>
@@ -166,6 +185,14 @@ const showLineAction = computed(
         <dt>自行補運費</dt>
         <dd>{{ getShippingPaymentStatusLabel(order.shippingPaymentStatus) }}（{{ formatCurrency(order.shippingFee) }}）</dd>
       </template>
+      <template v-if="hasDiscount">
+        <dt>優惠券</dt>
+        <dd>{{ couponFieldLabel }}</dd>
+      </template>
+      <template v-if="activityPointLabel">
+        <dt>點數</dt>
+        <dd>{{ activityPointLabel }}</dd>
+      </template>
     </dl>
 
     <div class="order-detail__items">
@@ -182,9 +209,12 @@ const showLineAction = computed(
     </div>
 
     <div class="order-detail__total">
-      <div v-if="order.shippingFee > 0" class="order-detail__breakdown">
+      <div v-if="showBreakdown" class="order-detail__breakdown">
         <span>商品小計 {{ formatCurrency(order.total) }}</span>
-        <span>補運費 {{ formatCurrency(order.shippingFee) }}</span>
+        <span v-if="hasDiscount" class="order-detail__discount">
+          {{ getOrderDiscountLabel(order) }} {{ formatOrderDiscount(order) }}
+        </span>
+        <span v-if="order.shippingFee > 0">補運費 {{ formatCurrency(order.shippingFee) }}</span>
       </div>
       <div class="order-detail__grand" aria-label="訂單總額">
         <span>訂單總額</span>
@@ -414,6 +444,10 @@ const showLineAction = computed(
   color: #7a6257;
   font-size: 0.82rem;
   font-weight: 700;
+}
+
+.order-detail__discount {
+  color: #b3263a;
 }
 
 .order-detail__grand {

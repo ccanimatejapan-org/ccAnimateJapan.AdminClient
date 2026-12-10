@@ -12,6 +12,7 @@ import systemCodeRoutes from '@/modules/systemCode/routes'
 import reportRoutes from '@/modules/report/routes'
 import wishPoolRoutes from '@/modules/wishPool/routes'
 import customerRoutes from '@/modules/customer/routes'
+import couponRoutes from '@/modules/coupon/routes'
 
 const normalizeActivityPath = (path) => path.replace(/^\/activity(?=\/|$)/, '/activities')
 
@@ -52,6 +53,7 @@ const routes = [
       ...reportRoutes,
       ...wishPoolRoutes,
       ...customerRoutes,
+      ...couponRoutes,
     ],
   },
   ...authRoutes,

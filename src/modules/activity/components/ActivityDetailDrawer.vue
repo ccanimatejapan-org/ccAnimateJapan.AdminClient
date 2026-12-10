@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import DetailDrawer from '@/shared/components/DetailDrawer.vue'
 import ActionIcon from '@/shared/components/ActionIcon.vue'
+import ActivityPointsSection from '@/modules/activity/components/ActivityPointsSection.vue'
 import { getActivityShippingDetails } from '@/modules/activity/utils/activityDetail'
 import {
   getActivityStatusBadgeClass,
@@ -9,7 +10,7 @@ import {
   getPreOrderBadgeClass,
 } from '@/modules/activity/utils/activityBadges'
 
-// 活動詳細資料：表格收起來的欄位都在這裡（地址、運費 / 開團、類型、動漫、官方出貨期間、備註）
+// 活動詳細資料：表格收起來的欄位都在這裡（地址、運費 / 開團、類型、動漫、官方出貨期間、備註），最後是集點（發放本活動點數）
 const props = defineProps({
   activity: {
     type: Object,
@@ -123,6 +124,8 @@ const hasInfo = computed(() => Boolean(props.stripHtml(props.activity.info)))
       <div v-if="hasInfo" class="activity-detail-note" v-html="sanitizeHtml(activity.info)"></div>
       <p v-else class="activity-detail-empty">沒有備註</p>
     </section>
+
+    <ActivityPointsSection :activity-id="Number(activity.id)" :activity-name="activity.name || ''" />
 
     <template #actions>
       <button

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 import { STATUS_CODE_GROUPS, filterStatusCodeGroups } from './statusCodeReference.js'
 
-test('lists the 11 status groups from STATUS_CODES.md in order', () => {
+test('lists the 14 status groups from STATUS_CODES.md in order', () => {
   assert.deepEqual(
     STATUS_CODE_GROUPS.map((group) => group.field),
     [
@@ -18,16 +18,19 @@ test('lists the 11 status groups from STATUS_CODES.md in order', () => {
       'deliveryTypes.addressKind',
       'activityPurgeStates.purgeStatus',
       'wishPools.groupBuyDecision',
+      'couponTypes.discountType',
+      'memberPointLedger.reason',
+      'memberCouponNotifications.status',
     ],
   )
 })
 
-test('every group has labelled rows and a default that is one of its values', () => {
+test('every group has labelled rows and a default that is null (no DB default) or one of its values', () => {
   STATUS_CODE_GROUPS.forEach((group) => {
     assert.ok(group.rows.length > 0, group.key)
     group.rows.forEach((row) => assert.ok(row.label, `${group.key}:${row.value}`))
     assert.ok(
-      group.rows.some((row) => row.value === group.defaultValue),
+      group.defaultValue === null || group.rows.some((row) => row.value === group.defaultValue),
       `${group.key} default ${group.defaultValue}`,
     )
   })
@@ -43,6 +46,9 @@ test('values mirror the backend registry', () => {
   assert.deepEqual(valuesOf('shipping-payment-status'), [0, 1, 2])
   assert.deepEqual(valuesOf('address-kind'), [1, 2, 3])
   assert.deepEqual(valuesOf('wish-pool-decision'), ['Pending', 'Opened', 'NotOpened'])
+  assert.deepEqual(valuesOf('coupon-discount-type'), [1, 2])
+  assert.deepEqual(valuesOf('point-ledger-reason'), [1, 2, 3, 4])
+  assert.deepEqual(valuesOf('coupon-notification-status'), [1, 2, 3, 4])
 })
 
 test('filterStatusCodeGroups keeps whole groups on title / field match and filters rows otherwise', () => {

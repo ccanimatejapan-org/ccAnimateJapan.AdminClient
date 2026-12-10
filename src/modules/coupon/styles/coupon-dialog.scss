@@ -1,0 +1,193 @@
+// 優惠券模組的對話框（新增券種 / 改名 / 手動發券）。z-index 30：從顧客詳情（z-index 20）打開發券時要蓋在上面。
+.coupon-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(43 16 30 / 46%);
+  padding: 24px;
+}
+
+.coupon-dialog {
+  display: grid;
+  width: min(100%, 560px);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  gap: 16px;
+  border: 1px solid #e3c3d1;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 26px 76px rgb(43 16 30 / 24%);
+  padding: 26px;
+}
+
+.coupon-dialog--wide {
+  width: min(100%, 760px);
+}
+
+.coupon-dialog__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid #f0dde6;
+  padding-bottom: 14px;
+}
+
+.coupon-dialog__heading h2 {
+  margin: 0;
+  color: #2b1720;
+  font-size: 1.3rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.coupon-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.coupon-dialog :deep(.app-button--primary) {
+  --app-button-accent: #a8456f;
+  --app-button-accent-hover: #8a3459;
+}
+
+.coupon-dialog :deep(.app-button--ghost:hover:not(:disabled)) {
+  border-color: #a8456f;
+  background: #fbf1f5;
+  color: #8a3459;
+}
+
+.coupon-field {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  color: #5e1f3c;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0;
+}
+
+.coupon-field input,
+.coupon-field textarea {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #e3c3d1;
+  border-radius: 10px;
+  background: #fffafc;
+  color: #2b1720;
+  font: inherit;
+  font-weight: 500;
+  outline: none;
+  padding: 0 12px;
+}
+
+.coupon-field textarea {
+  min-height: 72px;
+  resize: vertical;
+  padding: 10px 12px;
+}
+
+.coupon-field input:focus,
+.coupon-field textarea:focus {
+  border-color: #a8456f;
+  box-shadow: 0 0 0 3px rgb(168 69 111 / 16%);
+}
+
+.coupon-field__hint {
+  color: #7b5a69;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.coupon-field__hint.is-over {
+  color: #9d2b2f;
+}
+
+// 兩欄並排，窄螢幕疊成一欄
+.coupon-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.coupon-segment {
+  display: inline-flex;
+  min-height: 44px;
+  overflow: hidden;
+  border: 1px solid #e3c3d1;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.coupon-segment button {
+  flex: 1 1 0;
+  border: 0;
+  background: transparent;
+  color: #6e3a52;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 750;
+  padding: 0 12px;
+}
+
+.coupon-segment button + button {
+  border-left: 1px solid #f0dde6;
+}
+
+.coupon-segment button.is-active {
+  background: #a8456f;
+  color: #ffffff;
+}
+
+.coupon-segment button:focus-visible {
+  outline: 2px solid #a8456f;
+  outline-offset: -2px;
+}
+
+.coupon-preview {
+  border: 1px solid #f0dde6;
+  border-radius: 12px;
+  background: #fbf1f5;
+  color: #5e1f3c;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  padding: 10px 14px;
+}
+
+.coupon-note {
+  margin: 0;
+  color: #7b5a69;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+@media (max-width: 560px) {
+  .coupon-modal-backdrop {
+    padding: 12px;
+  }
+
+  .coupon-dialog {
+    max-height: calc(100vh - 24px);
+    padding: 18px;
+  }
+
+  .coupon-field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coupon-dialog__actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

@@ -12,4 +12,5 @@ export const ROUTE_NAMES = {
   REPORTS: 'Reports',
   WISH_POOLS: 'WishPools',
   CUSTOMERS: 'Customers',
+  COUPONS: 'Coupons',
 }

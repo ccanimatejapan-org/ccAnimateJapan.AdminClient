@@ -1,5 +1,6 @@
 <script setup>
 import IconActionButton from '@/shared/components/IconActionButton.vue'
+import ToggleSwitch from '@/shared/components/ToggleSwitch.vue'
 import { formatUsageSummary, getAddressKindLabel } from '@/modules/systemCode/utils/systemCodeKinds'
 import { isLastEnabledLocked } from '@/modules/systemCode/utils/systemCodeForm'
 
@@ -37,19 +38,13 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['toggle', 'edit'])
+defineEmits(['toggle', 'edit'])
 
 const isLocked = (item) => isLastEnabledLocked(props.kind, item, props.allItems)
 
 const getSwitchTitle = (item) => {
   if (isLocked(item)) return `至少要保留一個啟用中的${props.kind.label}，不能停用`
   return item.isEnabled ? '啟用中，點一下停用' : '已停用，點一下重新啟用'
-}
-
-// 鎖住時用 aria-disabled（不用 disabled），滑鼠移上去才看得到原因。
-const onToggle = (item) => {
-  if (isLocked(item)) return
-  emit('toggle', item)
 }
 </script>
 
@@ -88,20 +83,15 @@ const onToggle = (item) => {
       </span>
 
       <span class="system-code-row__actions">
-        <button
-          class="system-code-switch"
-          type="button"
-          role="switch"
-          :aria-checked="item.isEnabled"
-          :aria-label="`${item.isEnabled ? '停用' : '啟用'}${kind.label}：${item.name || `#${item.id}`}`"
+        <ToggleSwitch
+          :checked="item.isEnabled"
+          :label="`${item.isEnabled ? '停用' : '啟用'}${kind.label}：${item.name || `#${item.id}`}`"
           :title="getSwitchTitle(item)"
-          :disabled="mutatingId === item.id"
-          :aria-disabled="isLocked(item)"
-          :aria-busy="mutatingId === item.id"
-          @click="onToggle(item)"
-        >
-          <span class="system-code-switch__thumb" aria-hidden="true" />
-        </button>
+          :busy="mutatingId === item.id"
+          :locked="isLocked(item)"
+          accent="#6d28d9"
+          @toggle="$emit('toggle', item)"
+        />
         <IconActionButton
           icon="edit"
           accent="#7a5bb0"
@@ -245,59 +235,8 @@ const onToggle = (item) => {
   gap: 12px;
 }
 
-/* 開關：開＝紫色、圓點在右；關＝灰色、圓點在左 */
-.system-code-switch {
-  position: relative;
-  width: 46px;
-  height: 26px;
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: 999px;
-  background: #c4bfca;
-  cursor: pointer;
-  padding: 0;
-  transition: background 0.18s ease;
-}
-
-.system-code-switch[aria-checked='true'] {
-  background: #6d28d9;
-}
-
-.system-code-switch__thumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgb(30 16 51 / 30%);
-  transition: transform 0.18s ease;
-}
-
-.system-code-switch[aria-checked='true'] .system-code-switch__thumb {
-  transform: translateX(20px);
-}
-
-.system-code-switch:focus-visible {
-  outline: 2px solid #6d28d9;
-  outline-offset: 2px;
-}
-
-.system-code-switch:disabled {
-  cursor: progress;
-  opacity: 0.6;
-}
-
-.system-code-switch[aria-disabled='true'] {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .system-code-row,
-  .system-code-switch,
-  .system-code-switch__thumb {
+  .system-code-row {
     transition: none;
   }
 }

@@ -24,6 +24,9 @@ export const useOrderForm = ({
 }) => {
   const orderForm = ref(createEmptyOrderForm())
   const editingOrderId = ref(null)
+  // 開啟編輯視窗時取得的訂單明細快照：視窗依「取消前的狀態」與「用了哪張券」顯示取消提示、鎖狀態、決定能不能刪。
+  // 不直接用 selectedOrder：視窗開著時明細可能被重整換掉。
+  const editingOrder = ref(null)
   const isOrderDialogOpen = ref(false)
   const formErrorMessage = ref('')
   const isSavingOrder = ref(false)
@@ -68,6 +71,7 @@ export const useOrderForm = ({
     }
 
     editingOrderId.value = null
+    editingOrder.value = null
     isItemsLocked.value = false
     selectedOrder.value = null
     orderForm.value = createEmptyOrderForm()
@@ -87,6 +91,7 @@ export const useOrderForm = ({
       const [detail] = await Promise.all([getOrderDetail(order.id), loadProducts()])
       selectedOrder.value = detail
       editingOrderId.value = detail.id
+      editingOrder.value = detail
       isItemsLocked.value = isOrderItemsLocked(detail.orderStatus)
       originalDeliveryTypeId.value = detail.deliveryType?.id || null
       orderForm.value = {
@@ -167,6 +172,7 @@ export const useOrderForm = ({
   return {
     orderForm,
     editingOrderId,
+    editingOrder,
     isOrderDialogOpen,
     formErrorMessage,
     isSavingOrder,

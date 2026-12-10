@@ -25,6 +25,13 @@ export const NAV_ICON_PATHS = {
     'M16 3.13a4 4 0 0 1 0 7.75',
   ],
   star: ['M12 3l2.2 6.4H21l-5.4 3.9 2.1 6.4L12 16.2 6.3 19.7l2.1-6.4L3 9.4h6.8L12 3Z'],
+  // 和 actionIcons 的 ticket（發券按鈕）同一個票券圖形
+  ticket: [
+    'M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1Z',
+    'M15 6v2',
+    'M15 11v2',
+    'M15 16v2',
+  ],
   art: [
     'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
     'M3 16l5-4 4 3 3-2 6 5',
@@ -86,6 +93,13 @@ export const NAV_GROUPS = [
         accent: '#2f6f8f',
         badge: NAV_BADGES.PENDING_WISHES,
       },
+    ],
+  },
+  {
+    key: 'marketing',
+    label: '行銷',
+    items: [
+      { key: 'coupons', label: '優惠券與點數', title: '優惠券與點數', path: '/coupons', icon: 'ticket', accent: '#a8456f' },
     ],
   },
   {

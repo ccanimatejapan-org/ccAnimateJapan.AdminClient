@@ -1,0 +1,169 @@
+// 優惠券模組的表格（券種、已發出的券）：莓紅系（側欄 accent #a8456f，深色 #8a3459）。
+.coupon-empty {
+  margin: 0;
+  border: 1px dashed #e3c3d1;
+  border-radius: 12px;
+  background: #fdf7fa;
+  color: #6e3a52;
+  font-weight: 650;
+  padding: 22px 16px;
+  text-align: center;
+}
+
+.coupon-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #ecd3de;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.coupon-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.coupon-table th {
+  border-bottom: 1px solid #ecd3de;
+  background: #fbf1f5;
+  color: #6e3a52;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 10px 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.coupon-table td {
+  border-bottom: 1px solid #f3e4eb;
+  color: #2b1720;
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+
+.coupon-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.coupon-table tbody tr:hover td {
+  background: #fdf8fa;
+}
+
+.coupon-table td small {
+  display: block;
+  margin-top: 2px;
+  color: #7b5a69;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.coupon-table .is-number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.coupon-table .is-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.coupon-table tr.is-inactive td:not(:nth-last-child(-n + 2)) {
+  opacity: 0.55;
+}
+
+.coupon-table__name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.coupon-table__discount,
+.coupon-table__strong {
+  font-weight: 800;
+}
+
+.coupon-table__actions {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.coupon-table__id,
+.coupon-table__date {
+  white-space: nowrap;
+}
+
+.coupon-table__reason {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+
+.coupon-table__error {
+  max-width: 220px;
+  color: #9d2b2f !important;
+  overflow-wrap: anywhere;
+}
+
+.coupon-badge {
+  display: inline-block;
+  margin-left: 6px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 1px 8px;
+  vertical-align: middle;
+}
+
+.coupon-badge--muted {
+  border: 1px solid #d6d1dc;
+  background: #ecebee;
+  color: #5b5563;
+}
+
+// 券的狀態：可使用（綠）/ 已使用（莓紅）/ 已過期（灰）
+.coupon-status,
+.coupon-line {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+
+.coupon-status--usable,
+.coupon-line--ok {
+  border-color: #bfd8cb;
+  background: #f0faf4;
+  color: #22614c;
+}
+
+.coupon-status--used {
+  border-color: #e3c3d1;
+  background: #fbf1f5;
+  color: #8a3459;
+}
+
+.coupon-status--expired,
+.coupon-line--muted {
+  border-color: #d6d1dc;
+  background: #f1f0f3;
+  color: #5b5563;
+}
+
+.coupon-line--pending {
+  border-color: #edcd9c;
+  background: #fff7eb;
+  color: #955916;
+}
+
+.coupon-line--error {
+  border-color: #efc2c2;
+  background: #fff3f0;
+  color: #9d2b2f;
+}
+
+.coupon-line--none {
+  color: #a08a95;
+}

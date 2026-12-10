@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { STATUS_CODE_GROUPS, filterStatusCodeGroups } from '@/modules/systemCode/utils/statusCodeReference'
 
-// 「狀態碼參考」分頁（唯讀）：11 組寫在程式邏輯裡的狀態碼，只給查。資料見 utils/statusCodeReference.js。
+// 「狀態碼參考」分頁（唯讀）：14 組寫在程式邏輯裡的狀態碼，只給查。資料見 utils/statusCodeReference.js。
 const keyword = ref('')
 
 const visibleGroups = computed(() => filterStatusCodeGroups(STATUS_CODE_GROUPS, keyword.value))

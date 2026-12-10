@@ -21,6 +21,7 @@ import {
   formatOrderNumber,
   isValidStorePickupUrl,
 } from '@/modules/order/utils/orderDisplay'
+import { canDeleteOrder } from '@/modules/order/utils/orderStatuses'
 import {
   getActivityKindText,
   getActivityStatusBadge,
@@ -94,12 +95,17 @@ const {
 } = useColumnPreferences('cc-admin:columns:orders', orderColumns)
 const visibleOrderColumns = computed(() => getVisibleColumns(displayedOrderColumns.value))
 
-// 每列只留一個「⋯」選單；點訂單編號也能看明細。刪除放最後、紅字，降低誤按。
-const orderRowMenuItems = [
+// 每列只留一個「⋯」選單；點訂單編號也能看明細。刪除放最後、紅字，降低誤按；只有已取消的訂單才有刪除（後端也會擋）。
+const ORDER_ROW_VIEW_EDIT_ITEMS = [
   { key: 'view', label: '查看明細' },
   { key: 'edit', label: '編輯訂單' },
+]
+const ORDER_ROW_MENU_ITEMS_WITH_DELETE = [
+  ...ORDER_ROW_VIEW_EDIT_ITEMS,
   { key: 'delete', label: '刪除訂單', danger: true },
 ]
+const getOrderRowMenuItems = (order) =>
+  canDeleteOrder(order) ? ORDER_ROW_MENU_ITEMS_WITH_DELETE : ORDER_ROW_VIEW_EDIT_ITEMS
 
 const {
   activities,
@@ -228,6 +234,7 @@ const confirmSelectionBulkAction = (orderStatus) => {
 const {
   orderForm,
   editingOrderId,
+  editingOrder,
   isOrderDialogOpen,
   formErrorMessage,
   isSavingOrder,
@@ -378,7 +385,7 @@ const closeDeleteDialog = () => {
 const handleOrderRowAction = (order, action) => {
   if (action === 'view') openOrderDetail(order.id)
   else if (action === 'edit') openEditOrder(order)
-  else if (action === 'delete') openDeleteOrder(order)
+  else if (action === 'delete' && canDeleteOrder(order)) openDeleteOrder(order)
 }
 
 // 刪除成功後立刻重整；重整期間 isDeletingOrder 維持 true，避免重複觸發。
@@ -950,7 +957,7 @@ onUnmounted(() => {
                   <template v-else-if="column.key === 'createdAt'">{{ toDisplayDateTime(order.createdAt) }}</template>
                   <RowActionsMenu
                     v-else-if="column.key === 'actions'"
-                    :items="orderRowMenuItems"
+                    :items="getOrderRowMenuItems(order)"
                     :label="`訂單 ${formatOrderNumber(order)} 的操作`"
                     accent="#c48445"
                     @select="handleOrderRowAction(order, $event)"
@@ -1028,6 +1035,7 @@ onUnmounted(() => {
       :is-saving="isSavingOrder"
       :items-locked="isItemsLocked"
       :error-message="formErrorMessage"
+      :original-order="editingOrder"
       @close="closeOrderDialog"
       @submit="submitOrderForm"
       @add-item="addOrderItem"

@@ -2,10 +2,13 @@ import { computed, ref } from 'vue'
 import {
   deleteCustomer,
   getCustomerDetail,
+  getCustomerPoints,
   listCustomers,
   restoreCustomer,
+  setCustomerBirthday,
 } from '@/modules/customer/api/customerApi'
 import { CUSTOMER_TABS } from '@/modules/customer/utils/customerFilters'
+import { CUSTOMER_POINT_LEDGER_PAGE_SIZE } from '@/modules/customer/utils/customerPoints'
 
 const PAGE_SIZE_OPTIONS = [30, 50, 100]
 
@@ -102,8 +105,9 @@ export const useCustomers = ({ errorMessage, statusMessage }) => {
     errorMessage.value = ''
 
     try {
-      const detail = await getCustomerDetail(customerId)
-      selectedCustomer.value = detail
+      // 點數另一支 API，失敗時詳情照常打開，點數段顯示錯誤
+      const [detail, pointState] = await Promise.all([getCustomerDetail(customerId), loadPointState(customerId)])
+      selectedCustomer.value = detail ? { ...detail, ...pointState } : detail
     } catch (err) {
       errorMessage.value = err?.message || '顧客明細載入失敗'
     } finally {
@@ -111,8 +115,43 @@ export const useCustomers = ({ errorMessage, statusMessage }) => {
     }
   }
 
+  // { points: { balance, items, totalCount, ... } | null, pointsError }
+  const loadPointState = async (customerId) => {
+    try {
+      const points = await getCustomerPoints(customerId, { pageSize: CUSTOMER_POINT_LEDGER_PAGE_SIZE })
+      return { points, pointsError: '' }
+    } catch (err) {
+      return { points: null, pointsError: err?.message || '點數紀錄載入失敗' }
+    }
+  }
+
+  // 調整點數後只重抓點數段（餘額與紀錄）
+  const refreshCustomerPoints = async (customerId) => {
+    if (!customerId) return
+    const pointState = await loadPointState(customerId)
+    const current = selectedCustomer.value
+    if (current?.profile?.id === customerId) {
+      selectedCustomer.value = { ...current, ...pointState }
+    }
+  }
+
   const closeCustomer = () => {
     selectedCustomer.value = null
+  }
+
+  // 顧客詳情裡改生日：回錯誤訊息（成功回 ''），錯誤顯示在詳情的生日欄旁，不動頁面訊息。
+  const saveBirthday = async (customerId, birthday) => {
+    try {
+      const updated = await setCustomerBirthday(customerId, birthday)
+      const current = selectedCustomer.value
+      if (current?.profile?.id === customerId) {
+        const nextBirthday = updated ? updated.birthday ?? null : birthday || null
+        selectedCustomer.value = { ...current, profile: { ...current.profile, birthday: nextBirthday } }
+      }
+      return ''
+    } catch (err) {
+      return err?.message || '修改生日失敗'
+    }
   }
 
   const setDeleted = async (customer, isDelete) => {
@@ -164,6 +203,8 @@ export const useCustomers = ({ errorMessage, statusMessage }) => {
     goToPage,
     openCustomer,
     closeCustomer,
+    refreshCustomerPoints,
+    saveBirthday,
     setDeleted,
   }
 }
